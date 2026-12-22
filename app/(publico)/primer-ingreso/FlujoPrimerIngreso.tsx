@@ -30,7 +30,8 @@ export function FlujoPrimerIngreso() {
     setPaso(n)
     if (quieto()) return
     requestAnimationFrame(() => {
-      if (escena.current) gsap.from(escena.current, { x: n === 2 ? 40 : -40, opacity: 0, duration: 0.4, ease: EASE })
+      // fromTo y no from: con dos pasos seguidos, from tomaba como final la posición a medio camino.
+      if (escena.current) gsap.fromTo(escena.current, { x: n === 2 ? 40 : -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: EASE, overwrite: true })
     })
   }
 

@@ -487,6 +487,7 @@
     overflow: hidden;
     border-radius: var(--sys-radio-xl);
     background: var(--sys-capa);
+    color: var(--sys-texto-1);
     box-shadow: var(--sys-sombra);
     text-align: center;
     outline: 0 solid transparent;
