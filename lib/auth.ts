@@ -53,8 +53,8 @@ export const auth = betterAuth({
     autoSignIn: false,
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 30, // vida máxima: 30 días
-    updateAge: 60 * 60 * 24, // se renueva como mucho una vez por día
+    expiresIn: 60 * 60 * 24 * 30, // vida máxima: 30 días desde el ingreso, sin renovarse
+    disableSessionRefresh: true, // updated_at es la marca del último uso (dal/sesion.ts, D-051)
     cookieCache: { enabled: false }, // sin caché en la cookie: una cuenta desactivada se corta en el próximo pedido
   },
   rateLimit: {

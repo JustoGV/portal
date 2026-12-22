@@ -10,6 +10,7 @@
     --duo-1: var(--sys-texto-2);
     --duo-2: var(--sys-marca-tinta);
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* sin esto, el campo no baja de 300 px */
     gap: var(--sys-esp-1);
   }
   .cd__caja {
@@ -189,7 +190,7 @@
   .esc__mascara { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; }
   .esc__palabra { display: inline-block; }
   .esc__bajada { margin: var(--sys-esp-3) 0 var(--sys-esp-6); color: rgb(222 230 255 / 0.72); }
-  .esc__form { display: grid; gap: var(--sys-esp-2); }
+  .esc__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sys-esp-2); }
   .esc__boton { width: 100%; min-height: 3.25rem; margin-top: var(--sys-esp-2); }
   .esc__pie { margin: var(--sys-esp-5) 0 0; color: rgb(222 230 255 / 0.6); font-size: var(--sys-tipo-s); line-height: 1.5; }
 
