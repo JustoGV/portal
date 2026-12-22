@@ -4,15 +4,24 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
 import { twoFactor } from "better-auth/plugins/two-factor"
-import { and, count, eq, gte, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
+import { z } from "zod"
+import { limpiarIngreso, pedirIngreso } from "@/dal/intentos"
 import { db } from "@/db"
-import { authAccount, authRateLimit, authSession, authTwoFactor, authUser, authVerification, intentosIngreso, usuarios } from "@/db/schema"
+import { authAccount, authRateLimit, authSession, authTwoFactor, authUser, authVerification, usuarios } from "@/db/schema"
 import { CONTRASENA_MAX, CONTRASENA_MIN } from "./contrasena"
+import { MAIL_MAX } from "./mail"
 import { EMISOR_TOTP } from "./marca"
 
 const QUINCE_MINUTOS = 15 * 60
-const INTENTOS_POR_CUENTA = 5
 const MENSAJE_GENERICO = "Email o contraseña incorrectos"
+
+const esquemaEmail = z.email().max(MAIL_MAX)
+/** El mail de un pedido de ingreso, en minúsculas; null si no es un mail (no se anota ni se busca). */
+const emailDe = (cuerpo: unknown) => {
+  const r = esquemaEmail.safeParse(String((cuerpo as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase())
+  return r.success ? r.data : null
+}
 
 const baseURL = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined)
 
@@ -84,20 +93,12 @@ export const auth = betterAuth({
     },
   },
   hooks: {
-    // Límite por cuenta (el de la IP lo lleva rateLimit): 5 intentos cada 15 minutos.
+    // Límite por cuenta (el de la IP lo lleva rateLimit): 5 intentos cada 15 minutos (dal/intentos.ts).
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-in/email") return
-      const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase()
-      if (!email) return
-      const desde = sql`now() - interval '15 minutes'`
-      const [fila] = await db
-        .select({ n: count() })
-        .from(intentosIngreso)
-        .where(and(eq(intentosIngreso.emailClave, email), gte(intentosIngreso.creadoEn, desde)))
-      if ((fila?.n ?? 0) >= INTENTOS_POR_CUENTA) {
-        throw new APIError("TOO_MANY_REQUESTS", { message: "Demasiados intentos. Esperá 15 minutos y probá de nuevo." })
-      }
-      await db.insert(intentosIngreso).values({ emailClave: email })
+      const email = emailDe(ctx.body)
+      if (!email) throw new APIError("UNAUTHORIZED", { message: MENSAJE_GENERICO })
+      if (!(await pedirIngreso(email))) throw new APIError("TOO_MANY_REQUESTS", { message: "Demasiados intentos. Esperá 15 minutos y probá de nuevo." })
       // Una cuenta desactivada recibe el mismo mensaje que una contraseña mal (no se revela que existe).
       const [u] = await db.select({ activo: usuarios.activo }).from(usuarios).where(sql`lower(${usuarios.email}) = ${email}`).limit(1)
       if (u && !u.activo) throw new APIError("UNAUTHORIZED", { message: MENSAJE_GENERICO })
@@ -110,8 +111,8 @@ export const auth = betterAuth({
         if (devuelto.status === "UNAUTHORIZED" || devuelto.status === "FORBIDDEN") throw new APIError("UNAUTHORIZED", { message: MENSAJE_GENERICO })
         return
       }
-      const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "").trim().toLowerCase()
-      if (email) await db.delete(intentosIngreso).where(eq(intentosIngreso.emailClave, email))
+      const email = emailDe(ctx.body)
+      if (email) await limpiarIngreso(email)
     }),
   },
   plugins: [
