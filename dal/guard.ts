@@ -55,6 +55,7 @@ export const exigirPagina = async (permiso: Permiso, ruta: string) => {
     if (e.motivo === "primer-ingreso-pendiente") redirect("/primer-ingreso")
     if (e.motivo === "sin-permiso") redirect("/")
     if (e.motivo === "inactivo") redirect("/ingresar?motivo=inactiva")
-    redirect(`/ingresar?volver=${encodeURIComponent(ruta)}`)
+    // Sin cookie, proxy.ts ya mandó al ingreso: si llega hasta acá sin sesión, es que venció o se cerró.
+    redirect(`/ingresar?${e.motivo === "sin-sesion" ? "motivo=expirado&" : ""}volver=${encodeURIComponent(ruta)}`)
   }
 }
