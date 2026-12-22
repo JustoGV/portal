@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { IconoDuo, type IconoDuoApi } from "@/components/iconos/IconoDuo"
 import { comun } from "@/i18n/es/comun"
 import { gsap, quieto } from "@/lib/gsap"
+import { pegar } from "@/lib/texto"
 import { Boton } from "./Boton"
 
 type Tipo = "guardado" | "error" | "dato-mal"
@@ -117,7 +118,7 @@ function Tarjeta({ aviso, alCerrar }: { aviso: Aviso; alCerrar: () => void }) {
         <p id="ui-resultado-titulo" className="ui-resultado__titulo">
           {aviso.titulo}
         </p>
-        {aviso.texto && <p className="ui-resultado__texto">{aviso.texto}</p>}
+        {aviso.texto && <p className="ui-resultado__texto">{pegar(aviso.texto)}</p>}
         {espera ? (
           <div className="ui-resultado__acciones">
             <Boton variante="primaria" onPress={alCerrar}>

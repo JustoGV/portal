@@ -156,7 +156,7 @@
     place-items: center;
     min-height: 100dvh;
     padding: var(--sys-esp-7) var(--sys-esp-4) 6rem;
-    overflow: hidden;
+    overflow: clip; /* hidden deja que el foco la corra de costado mientras entra un paso */
     background: radial-gradient(120% 90% at 50% 0%, #142454 0%, #0a1226 55%, #060b18 100%);
     color: #f4f7ff;
   }

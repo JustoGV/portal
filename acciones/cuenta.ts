@@ -1,17 +1,18 @@
 "use server"
 import { APIError } from "better-auth/api"
-import { and, count, eq, gte, sql } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { db } from "@/db"
-import { auditoria, intentosIngreso, usuarios } from "@/db/schema"
+import { auditoria, usuarios } from "@/db/schema"
 import { cerrarOtrasSesiones, cerrarSesionPropia, otrasSesiones } from "@/dal/cuentas"
 import { exigirEscritura } from "@/dal/guard"
+import { limpiarIntentos, pedirIntento } from "@/dal/intentos"
 import { comun } from "@/i18n/es/comun"
 import { cuenta as t } from "@/i18n/es/cuenta"
 import { erroresPorCampo, rechazo, type EstadoFormulario, type Resultado } from "@/lib/acciones"
 import { auth } from "@/lib/auth"
-import { claveIntentosFactor, esquemaClaveFactor, esquemaClaveNueva, esquemaMiNombre, FACTOR_INTENTOS, secretoDeUri } from "@/lib/cuenta"
+import { esquemaClaveFactor, esquemaClaveNueva, esquemaMiNombre, secretoDeUri } from "@/lib/cuenta"
 import { esUuid } from "@/lib/parametros"
 
 // Mi cuenta (WU-06 pantalla 6, D-035). Toda función de acá es una acción pública y empieza por el guard
@@ -37,8 +38,8 @@ export async function editarMiNombre(_: EstadoFormulario<{ nombre: string }>, da
 
 /**
  * Cambia la contraseña propia. Pide la actual y cierra las demás sesiones (ASVS 7.4.3): si alguien más
- * tenía la cuenta abierta, queda afuera. better-auth deja una sesión nueva en este navegador. Límite: 10
- * intentos cada 15 minutos (lib/auth.ts).
+ * tenía la cuenta abierta, queda afuera. better-auth deja una sesión nueva en este navegador. Límite: 5
+ * intentos cada 15 minutos por cuenta (dal/intentos.ts).
  */
 export async function cambiarMiClave(_: EstadoFormulario<{ cerradas: number }>, datos: FormData): Promise<Resultado<{ cerradas: number }>> {
   let yo: string
@@ -59,6 +60,7 @@ export async function cambiarMiClave(_: EstadoFormulario<{ cerradas: number }>, 
     if (errores.actual) errores.actual = t.claveActualFalta
     return { ok: false, mensaje: comun.datoMalTexto, errores }
   }
+  if (!(await pedirIntento(yo))) return { ok: false, mensaje: t.demasiados }
   const cerradas = await otrasSesiones(authId, miSesion)
   try {
     await auth.api.changePassword({
@@ -67,11 +69,11 @@ export async function cambiarMiClave(_: EstadoFormulario<{ cerradas: number }>, 
     })
   } catch (e) {
     if (e instanceof APIError) {
-      if (e.status === "TOO_MANY_REQUESTS") return { ok: false, mensaje: t.demasiados }
       return { ok: false, mensaje: t.claveActualMal, errores: { actual: t.claveActualMal } }
     }
     throw e
   }
+  await limpiarIntentos(yo)
   await db.insert(auditoria).values({ usuarioId: yo, accion: "usuario.cambiar-clave", tabla: "usuarios", filaId: yo, detalle: { sesionesCerradas: cerradas } })
   revalidatePath("/cuenta")
   return { ok: true, datos: { cerradas } }
@@ -118,20 +120,9 @@ export async function cerrarMisOtrasSesiones(): Promise<Resultado<{ cerradas: nu
 }
 
 // ---------- El segundo factor (D-044) ----------
-// Las llamadas a auth.api desde el servidor no pasan por el límite de lib/auth.ts (ese corre en la ruta
-// /api/auth): por eso cada equivocación de contraseña o de código se anota acá, 5 cada 15 minutos por cuenta.
+// Cada paso que pide la contraseña cuenta en dal/intentos.ts: 5 cada 15 minutos por cuenta.
 // La contraseña y el código llegan dentro de un FormData y no como texto suelto: en desarrollo, Next anota
 // en la consola los argumentos de cada acción.
-
-const intentosFactor = async (usuarioId: string) => {
-  const [f] = await db
-    .select({ n: count() })
-    .from(intentosIngreso)
-    .where(and(eq(intentosIngreso.emailClave, claveIntentosFactor(usuarioId)), gte(intentosIngreso.creadoEn, sql`now() - interval '15 minutes'`)))
-  return f?.n ?? 0
-}
-const anotarFallo = (usuarioId: string) => db.insert(intentosIngreso).values({ emailClave: claveIntentosFactor(usuarioId) })
-const limpiarFallos = (usuarioId: string) => db.delete(intentosIngreso).where(eq(intentosIngreso.emailClave, claveIntentosFactor(usuarioId)))
 
 type Guardia = { yo: string; authId: string; miSesion: string; conFactor: boolean }
 const datosDe = (g: Awaited<ReturnType<typeof exigirEscritura>>): Guardia => ({
@@ -152,7 +143,7 @@ export async function empezarFactor(datos: FormData): Promise<Resultado<{ uri: s
   if (g.conFactor) return { ok: false, mensaje: t.factorYaActivo }
   const r = esquemaClaveFactor.safeParse({ clave: datos.get("clave") })
   if (!r.success) return { ok: false, mensaje: comun.datoMalTexto, errores: erroresPorCampo(r.error.issues) }
-  if ((await intentosFactor(g.yo)) >= FACTOR_INTENTOS) return { ok: false, mensaje: t.demasiados }
+  if (!(await pedirIntento(g.yo))) return { ok: false, mensaje: t.demasiados }
   let alta: { totpURI: string; backupCodes: string[] }
   try {
     const d = await auth.api.enableTwoFactor({ body: { password: r.data.clave, method: "totp" }, headers: await headers() })
@@ -160,11 +151,11 @@ export async function empezarFactor(datos: FormData): Promise<Resultado<{ uri: s
     alta = d
   } catch (e) {
     if (e instanceof APIError) {
-      await anotarFallo(g.yo)
       return { ok: false, mensaje: t.factorClaveMal, errores: { clave: t.factorClaveMal } }
     }
     throw e
   }
+  await limpiarIntentos(g.yo)
   const secreto = secretoDeUri(alta.totpURI)
   if (!secreto) throw new Error("La dirección del segundo factor no trae la clave")
   return { ok: true, datos: { uri: alta.totpURI, secreto, codigos: alta.backupCodes } }
@@ -185,7 +176,7 @@ export async function confirmarFactor(): Promise<Resultado<{ cerradas: number }>
     return rechazo(e)
   }
   if (!g.conFactor) return { ok: false, mensaje: t.factorNoActivo }
-  await limpiarFallos(g.yo)
+  await limpiarIntentos(g.yo)
   const cerradas = await cerrarOtrasSesiones(g.authId, g.miSesion)
   await db.insert(auditoria).values({ usuarioId: g.yo, accion: "usuario.activar-factor", tabla: "usuarios", filaId: g.yo, detalle: { sesionesCerradas: cerradas } })
   return { ok: true, datos: { cerradas } }
@@ -202,18 +193,17 @@ export async function codigosNuevos(datos: FormData): Promise<Resultado<{ codigo
   if (!g.conFactor) return { ok: false, mensaje: t.factorNoActivo }
   const r = esquemaClaveFactor.safeParse({ clave: datos.get("clave") })
   if (!r.success) return { ok: false, mensaje: comun.datoMalTexto, errores: erroresPorCampo(r.error.issues) }
-  if ((await intentosFactor(g.yo)) >= FACTOR_INTENTOS) return { ok: false, mensaje: t.demasiados }
+  if (!(await pedirIntento(g.yo))) return { ok: false, mensaje: t.demasiados }
   let codigos: string[]
   try {
     codigos = (await auth.api.generateBackupCodes({ body: { password: r.data.clave }, headers: await headers() })).backupCodes
   } catch (e) {
     if (e instanceof APIError) {
-      await anotarFallo(g.yo)
       return { ok: false, mensaje: t.factorClaveMal, errores: { clave: t.factorClaveMal } }
     }
     throw e
   }
-  await limpiarFallos(g.yo)
+  await limpiarIntentos(g.yo)
   await db.insert(auditoria).values({ usuarioId: g.yo, accion: "usuario.codigos-nuevos", tabla: "usuarios", filaId: g.yo })
   return { ok: true, datos: { codigos } }
 }
@@ -229,17 +219,16 @@ export async function quitarFactor(datos: FormData): Promise<Resultado> {
   if (!g.conFactor) return { ok: false, mensaje: t.factorNoActivo }
   const r = esquemaClaveFactor.safeParse({ clave: datos.get("clave") })
   if (!r.success) return { ok: false, mensaje: comun.datoMalTexto, errores: erroresPorCampo(r.error.issues) }
-  if ((await intentosFactor(g.yo)) >= FACTOR_INTENTOS) return { ok: false, mensaje: t.demasiados }
+  if (!(await pedirIntento(g.yo))) return { ok: false, mensaje: t.demasiados }
   try {
     await auth.api.disableTwoFactor({ body: { password: r.data.clave }, headers: await headers() })
   } catch (e) {
     if (e instanceof APIError) {
-      await anotarFallo(g.yo)
       return { ok: false, mensaje: t.factorClaveMal, errores: { clave: t.factorClaveMal } }
     }
     throw e
   }
-  await limpiarFallos(g.yo)
+  await limpiarIntentos(g.yo)
   await db.insert(auditoria).values({ usuarioId: g.yo, accion: "usuario.desactivar-factor", tabla: "usuarios", filaId: g.yo })
   revalidatePath("/", "layout")
   return { ok: true }

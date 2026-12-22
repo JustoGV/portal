@@ -16,9 +16,24 @@ const MENSAJE_GENERICO = "Email o contraseña incorrectos"
 
 const baseURL = process.env.BETTER_AUTH_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined)
 
+/**
+ * Rutas de better-auth que comprueban la contraseña y que el navegador no usa: apagadas (404). El portal hace
+ * lo mismo con sus acciones, que cuentan los intentos por cuenta (dal/intentos.ts) y dejan auditoría; esas
+ * acciones llaman por auth.api, que no pasa por este filtro.
+ */
+export const RUTAS_APAGADAS = [
+  "/verify-password",
+  "/change-password",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/generate-backup-codes",
+  "/two-factor/get-totp-uri",
+]
+
 export const auth = betterAuth({
   appName: EMISOR_TOTP,
   baseURL,
+  disabledPaths: RUTAS_APAGADAS,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
@@ -51,8 +66,6 @@ export const auth = betterAuth({
       "/sign-in/email": { window: QUINCE_MINUTOS, max: 5 },
       "/two-factor/verify-totp": { window: QUINCE_MINUTOS, max: 5 },
       "/two-factor/verify-backup-code": { window: QUINCE_MINUTOS, max: 5 },
-      "/two-factor/enable": { window: QUINCE_MINUTOS, max: 10 },
-      "/change-password": { window: QUINCE_MINUTOS, max: 10 },
     },
   },
   advanced: {
