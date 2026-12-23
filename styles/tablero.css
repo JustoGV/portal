@@ -310,6 +310,112 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .tb-pie__archivo {
+    margin-left: auto;
+  }
+
+  /* Al pie de la ficha, debajo de las dos columnas (D-054). */
+  .tb-ficha__acciones {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--sys-esp-3);
+    margin-inline: calc(var(--sys-esp-6) * -1);
+    padding: var(--sys-esp-5) var(--sys-esp-6) 0;
+    border-top: 1px solid var(--sys-borde);
+  }
+  @container (max-width: 30rem) {
+    .tb-ficha__acciones .ui-boton {
+      flex: 1;
+    }
+  }
+
+  /* ---- Editar una tarjeta (D-054) ---- */
+  .tb-editar textarea {
+    min-height: 9rem;
+  }
+  .tb-editar__par {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0 var(--sys-esp-4);
+  }
+
+  /* ---- Las archivadas (D-054) ---- */
+  .tb-archivo {
+    display: grid;
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: var(--sys-esp-3);
+    max-height: min(30rem, 60dvh);
+    margin: 0;
+    padding: 2px;
+    overflow-y: auto;
+    list-style: none;
+  }
+  .tb-archivo:focus-visible {
+    outline: 2px solid var(--sys-foco);
+    outline-offset: 2px;
+  }
+  .tb-archivo__fila {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--sys-esp-3) var(--sys-esp-4);
+    padding: var(--sys-esp-4) var(--sys-esp-4) var(--sys-esp-4) var(--sys-esp-5);
+    overflow: hidden;
+    border: 1px solid var(--sys-borde);
+    border-radius: var(--sys-radio-m);
+    background: var(--sys-capa);
+  }
+  .tb-archivo__franja {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--tb-solido);
+  }
+  .tb-archivo__textos {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+  .tb-archivo__titulo {
+    margin: 0;
+    color: var(--sys-texto-1);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .tb-archivo__dato {
+    margin: 0;
+    color: var(--sys-texto-2);
+    font-size: var(--sys-tipo-s);
+  }
+  .tb-archivo__dato > span {
+    display: inline-block;
+  }
+  .tb-archivo__mas {
+    padding-top: var(--sys-esp-3);
+  }
+  .tb-archivo__hueco {
+    height: 6rem;
+    border-radius: var(--sys-radio-m);
+  }
+  .tb-archivo__estado {
+    display: grid;
+    justify-items: start;
+    gap: var(--sys-esp-4);
+    margin: 0;
+    padding: var(--sys-esp-5) 0;
+    color: var(--sys-texto-2);
+  }
+  @container (max-width: 30rem) {
+    .tb-archivo__fila {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tb-archivo__fila .ui-boton {
+      width: 100%;
+    }
+  }
+
   /* ---- La barra de avance: solo cuando las listas no entran ---- */
   .tb-avance {
     display: none;
@@ -472,8 +578,7 @@
     .tb-ficha__cuerpo {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
       gap: 0;
-      height: clamp(22rem, calc(100dvh - 19rem), 38rem);
-      margin-bottom: calc(var(--sys-esp-6) * -1);
+      height: clamp(18rem, calc(100dvh - 24rem), 38rem);
     }
     .tb-ficha__datos {
       overflow: auto;
@@ -510,7 +615,7 @@
       position: sticky;
       bottom: calc(var(--sys-esp-6) * -1);
       z-index: 1;
-      margin: 0 calc(var(--sys-esp-6) * -1) calc(var(--sys-esp-6) * -1);
+      margin: 0 calc(var(--sys-esp-6) * -1);
       padding: var(--sys-esp-3) var(--sys-esp-6) var(--sys-esp-5);
       border-top: 1px solid var(--sys-borde);
       background: var(--sys-capa);

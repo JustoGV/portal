@@ -1,15 +1,15 @@
 "use server"
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 import { db } from "@/db"
 import { auditoria, comentarios, grupos, proyectos, tarjetas, usuarios } from "@/db/schema"
-import type { Comentario, Tarjeta } from "@/components/tablero/listas"
-import { leerConversacion as leer, leerTarjeta, persona } from "@/dal/tablero"
+import type { Archivada, Comentario, ListaId, Tarjeta } from "@/components/tablero/listas"
+import { leerArchivadas as archivadas, leerConversacion as leer, leerTarjeta, persona } from "@/dal/tablero"
 import { exigir, exigirEscritura } from "@/dal/guard"
 import { comun } from "@/i18n/es/comun"
 import { erroresPorCampo, rechazo, type Resultado } from "@/lib/acciones"
 import { codigoPg } from "@/lib/errores"
-import { esquemaComentario, esquemaMover, esquemaNuevaTarjeta, esquemaResolver, MENSAJES_TABLERO, reordenar, type NuevaTarjeta } from "@/lib/tablero"
+import { esquemaArchivar, esquemaComentario, esquemaEditar, esquemaMover, esquemaNuevaTarjeta, esquemaResolver, MENSAJES_TABLERO, reordenar, type EdicionTarjeta, type NuevaTarjeta } from "@/lib/tablero"
 import { esUuid } from "@/lib/parametros"
 
 // Toda función exportada desde acá es una acción pública: todas empiezan por el guard (docs/reglas/10 §3).
@@ -29,7 +29,7 @@ const ubicar = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], l
 }
 
 const idsDe = async (tx: Parameters<Parameters<typeof db.transaction>[0]>[0], lista: string) =>
-  (await tx.select({ id: tarjetas.id }).from(tarjetas).where(eq(tarjetas.lista, lista)).orderBy(tarjetas.posicion, sql`${tarjetas.creadoEn} desc`, tarjetas.id)).map((f) => f.id)
+  (await tx.select({ id: tarjetas.id }).from(tarjetas).where(and(eq(tarjetas.lista, lista), isNull(tarjetas.archivadaEn))).orderBy(tarjetas.posicion, sql`${tarjetas.creadoEn} desc`, tarjetas.id)).map((f) => f.id)
 
 /** Crea una tarjeta arriba de su lista. Comprueba que el servicio, el cliente y la persona sigan activos. */
 export async function crearTarjeta(datos: NuevaTarjeta): Promise<Resultado<Tarjeta>> {
@@ -89,7 +89,7 @@ export async function moverTarjeta(id: string, lista: string, indice: number): P
   if (!r.success) return { ok: false, mensaje: comun.datoMalTexto }
   const ok = await db.transaction(async (tx) => {
     await tx.execute(candado)
-    const [antes] = await tx.select({ lista: tarjetas.lista }).from(tarjetas).where(eq(tarjetas.id, r.data.id))
+    const [antes] = await tx.select({ lista: tarjetas.lista }).from(tarjetas).where(and(eq(tarjetas.id, r.data.id), isNull(tarjetas.archivadaEn)))
     if (!antes) return false
     const misma = antes.lista === r.data.lista
     if (!misma && r.data.lista !== "dudas") await tx.update(tarjetas).set({ resueltaEn: null, resueltaPor: null }).where(eq(tarjetas.id, r.data.id))
@@ -117,7 +117,7 @@ export async function comentar(tarjetaId: string, texto: string, respuestaA: str
     const errores = erroresPorCampo(r.error.issues)
     return { ok: false, mensaje: errores.texto ?? comun.datoMalTexto, errores }
   }
-  const [t] = await db.select({ id: tarjetas.id }).from(tarjetas).where(eq(tarjetas.id, r.data.tarjetaId))
+  const [t] = await db.select({ id: tarjetas.id }).from(tarjetas).where(and(eq(tarjetas.id, r.data.tarjetaId), isNull(tarjetas.archivadaEn)))
   if (!t) return NO_EXISTE
   try {
     const [c] = await db
@@ -147,7 +147,7 @@ export async function resolverDuda(id: string, resuelta: boolean): Promise<Resul
     const [f] = await tx
       .update(tarjetas)
       .set(r.data.resuelta ? { resueltaEn: sql`now()`, resueltaPor: usuarioId } : { resueltaEn: null, resueltaPor: null })
-      .where(and(eq(tarjetas.id, r.data.id), eq(tarjetas.lista, "dudas")))
+      .where(and(eq(tarjetas.id, r.data.id), eq(tarjetas.lista, "dudas"), isNull(tarjetas.archivadaEn)))
       .returning({ id: tarjetas.id })
     if (f) await tx.insert(auditoria).values({ usuarioId, accion: "tarjeta.resolver", tabla: "tarjetas", filaId: f.id, detalle: { resuelta: r.data.resuelta } })
     return !!f
@@ -155,6 +155,115 @@ export async function resolverDuda(id: string, resuelta: boolean): Promise<Resul
   if (!cambio) return NO_EXISTE
   revalidatePath("/tablero")
   return { ok: true }
+}
+
+/**
+ * Corrige el título, el texto, la persona y la prioridad (D-054). Una duda no lleva persona. La auditoría anota
+ * qué cambió, no los textos.
+ */
+export async function editarTarjeta(datos: EdicionTarjeta): Promise<Resultado<Tarjeta>> {
+  let usuarioId: string
+  try {
+    usuarioId = (await exigirEscritura("tablero.editar")).usuario.id
+  } catch (e) {
+    return rechazo(e)
+  }
+  const r = esquemaEditar.safeParse(datos)
+  if (!r.success) {
+    const errores = erroresPorCampo(r.error.issues)
+    return { ok: false, mensaje: errores.titulo ?? errores.descripcion ?? comun.datoMalTexto, errores }
+  }
+  const { id, ...n } = r.data
+  const mal = await db.transaction(async (tx) => {
+    await tx.execute(candado)
+    const [a] = await tx
+      .select({ lista: tarjetas.lista, titulo: tarjetas.titulo, descripcion: tarjetas.descripcion, responsableId: tarjetas.responsableId, prioridad: tarjetas.prioridad })
+      .from(tarjetas)
+      .where(and(eq(tarjetas.id, id), isNull(tarjetas.archivadaEn)))
+    if (!a) return MENSAJES_TABLERO.noExiste
+    if (n.responsableId && n.responsableId !== a.responsableId) {
+      if (a.lista === "dudas") return MENSAJES_TABLERO.dudaSinPersona
+      const [u] = await tx.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, n.responsableId), eq(usuarios.activo, true)))
+      if (!u) return MENSAJES_TABLERO.personaNoEsta
+    }
+    const campos = (Object.keys(n) as (keyof typeof n)[]).filter((k) => n[k] !== a[k])
+    if (!campos.length) return null
+    await tx.update(tarjetas).set(n).where(eq(tarjetas.id, id))
+    await tx.insert(auditoria).values({ usuarioId, accion: "tarjeta.editar", tabla: "tarjetas", filaId: id, detalle: { campos } })
+    return null
+  })
+  if (mal) return { ok: false, mensaje: mal }
+  revalidatePath("/tablero")
+  revalidatePath("/")
+  const vista = await leerTarjeta(id)
+  return vista ? { ok: true, datos: vista } : NO_EXISTE
+}
+
+/** Saca una tarjeta del tablero, con su conversación. No se borra: queda en «Archivadas» (D-054). */
+export async function archivarTarjeta(id: string): Promise<Resultado> {
+  let usuarioId: string
+  try {
+    usuarioId = (await exigirEscritura("tablero.editar")).usuario.id
+  } catch (e) {
+    return rechazo(e)
+  }
+  const r = esquemaArchivar.safeParse({ id })
+  if (!r.success) return { ok: false, mensaje: comun.datoMalTexto }
+  const ok = await db.transaction(async (tx) => {
+    await tx.execute(candado)
+    const [f] = await tx
+      .update(tarjetas)
+      .set({ archivadaEn: sql`now()`, archivadaPor: usuarioId })
+      .where(and(eq(tarjetas.id, r.data.id), isNull(tarjetas.archivadaEn)))
+      .returning({ id: tarjetas.id, lista: tarjetas.lista })
+    if (!f) return false
+    await ubicar(tx, f.lista, await idsDe(tx, f.lista))
+    await tx.insert(auditoria).values({ usuarioId, accion: "tarjeta.archivar", tabla: "tarjetas", filaId: f.id })
+    return true
+  })
+  if (!ok) return NO_EXISTE
+  revalidatePath("/tablero")
+  revalidatePath("/")
+  return { ok: true }
+}
+
+/** Devuelve una archivada arriba de la lista en la que estaba. */
+export async function restaurarTarjeta(id: string): Promise<Resultado<{ tarjeta: Tarjeta; lista: ListaId }>> {
+  let usuarioId: string
+  try {
+    usuarioId = (await exigirEscritura("tablero.editar")).usuario.id
+  } catch (e) {
+    return rechazo(e)
+  }
+  const r = esquemaArchivar.safeParse({ id })
+  if (!r.success) return { ok: false, mensaje: comun.datoMalTexto }
+  const lista = await db.transaction(async (tx) => {
+    await tx.execute(candado)
+    const [f] = await tx
+      .update(tarjetas)
+      .set({ archivadaEn: null, archivadaPor: null })
+      .where(and(eq(tarjetas.id, r.data.id), isNotNull(tarjetas.archivadaEn)))
+      .returning({ id: tarjetas.id, lista: tarjetas.lista })
+    if (!f) return null
+    await ubicar(tx, f.lista, [f.id, ...(await idsDe(tx, f.lista)).filter((x) => x !== f.id)])
+    await tx.insert(auditoria).values({ usuarioId, accion: "tarjeta.restaurar", tabla: "tarjetas", filaId: f.id })
+    return f.lista as ListaId
+  })
+  if (!lista) return { ok: false, mensaje: MENSAJES_TABLERO.yaRestaurada }
+  revalidatePath("/tablero")
+  revalidatePath("/")
+  const vista = await leerTarjeta(r.data.id)
+  return vista ? { ok: true, datos: { tarjeta: vista, lista } } : NO_EXISTE
+}
+
+/** Las últimas archivadas, al abrir la lista. */
+export async function leerArchivadas(): Promise<Resultado<{ archivadas: Archivada[]; hayMas: boolean }>> {
+  try {
+    await exigir("tablero.ver")
+  } catch (e) {
+    return rechazo(e)
+  }
+  return { ok: true, datos: await archivadas() }
 }
 
 /** La conversación de una tarjeta, al abrir su ficha. */

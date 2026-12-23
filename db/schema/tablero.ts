@@ -26,6 +26,9 @@ export const tarjetas = pgTable(
     respuestas: jsonb("respuestas").$type<{ pregunta: string; respuesta: string }[]>().notNull().default(sql`'[]'::jsonb`),
     resueltaEn: timestamp("resuelta_en", { withTimezone: true }),
     resueltaPor: uuid("resuelta_por").references(() => usuarios.id),
+    /** Archivada: sale del tablero y de las cuentas, con su conversación; se puede restaurar (D-054). */
+    archivadaEn: timestamp("archivada_en", { withTimezone: true }),
+    archivadaPor: uuid("archivada_por").references(() => usuarios.id),
     creadoPor: uuid("creado_por").notNull().references(() => usuarios.id),
     creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
     actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
@@ -38,6 +41,8 @@ export const tarjetas = pgTable(
     check("tarjetas_respuestas_check", sql`jsonb_typeof(${t.respuestas}) = 'array' and jsonb_array_length(${t.respuestas}) <= 12`),
     check("tarjetas_resuelta_check", sql`(${t.resueltaEn} is null) = (${t.resueltaPor} is null)`),
     check("tarjetas_resuelta_duda_check", sql`${t.resueltaEn} is null or ${t.lista} = 'dudas'`),
+    check("tarjetas_archivada_check", sql`(${t.archivadaEn} is null) = (${t.archivadaPor} is null)`),
+    index("tarjetas_archivadas_idx").on(t.archivadaEn).where(sql`${t.archivadaEn} is not null`),
     index("tarjetas_lista_posicion_idx").on(t.lista, t.posicion, t.id),
   ],
 )
