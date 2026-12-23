@@ -189,7 +189,7 @@ export function TablaProyectos({ filas, total, pagina, porPagina, actuales, filt
                 </td>
                 <td data-prioridad={2}>{p.grupoNombre ? <span className="pr-grupo">{p.grupoNombre}</span> : <span className="pr-grupo pr-grupo--sin">{t.sinGrupo}</span>}</td>
                 <td data-prioridad={3} className="ui-tabla__secundario pr-sitio">
-                  {sitioDe(p.url)}
+                  {p.url ? sitioDe(p.url) : t.sinLink}
                 </td>
                 <td data-prioridad={3}>
                   <Etiqueta tono={p.archivadoEn ? "neutro" : "ok"}>{p.archivadoEn ? t.estadoArchivado : t.estadoActivo}</Etiqueta>
@@ -199,7 +199,11 @@ export function TablaProyectos({ filas, total, pagina, porPagina, actuales, filt
                 </td>
                 <td className="ui-tabla__acciones">
                   <span className="ui-tabla__fila-acciones">
-                    <BotonIcono icono="abrir" etiqueta={`${t.abrirPista}: ${p.nombre}`} pista={t.abrirPista} onPress={() => window.open(p.url, "_blank", "noopener,noreferrer")} />
+                    {p.url ? (
+                      <BotonIcono icono="abrir" etiqueta={`${t.abrirPista}: ${p.nombre}`} pista={t.abrirPista} onPress={() => window.open(p.url!, "_blank", "noopener,noreferrer")} />
+                    ) : (
+                      <BotonIcono icono="link" etiqueta={`${t.agregarLink}: ${p.nombre}`} pista={t.agregarLink} onPress={() => editor.abrirEdicion(p, filaDe(p.id))} />
+                    )}
                     <span className="pr-acciones-extra">
                       <BotonIcono icono="ficha" etiqueta={`${t.verFicha}: ${p.nombre}`} pista={t.verFicha} onPress={() => abrirFicha(p, filaDe(p.id))} />
                       <BotonIcono icono="editar" etiqueta={`${t.editar} ${p.nombre}`} pista={t.editar} onPress={() => editor.abrirEdicion(p, filaDe(p.id))} />

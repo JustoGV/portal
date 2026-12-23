@@ -11,6 +11,18 @@ describe("esquemaProyecto", () => {
   it("rechaza (no arregla) un grupo que no es un id", () => {
     expect(esquemaProyecto.safeParse({ ...base, grupoId: "1 or 1=1" }).success).toBe(false)
   })
+  it("sin link es válido y se guarda como null (D-053)", () => {
+    expect(esquemaProyecto.parse({ ...base, url: "" }).url).toBeNull()
+    expect(esquemaProyecto.parse({ ...base, url: "   " }).url).toBeNull()
+  })
+  it("un pedido que no trae el campo del link no pasa: no borra el que había", () => {
+    const { url: _, ...sinCampo } = base
+    expect(esquemaProyecto.safeParse(sinCampo).success).toBe(false)
+  })
+  it("un link a medio escribir o http no pasa por vacío", () => {
+    expect(esquemaProyecto.safeParse({ ...base, url: "ventas" }).success).toBe(false)
+    expect(esquemaProyecto.safeParse({ ...base, url: "http://ventas.misitio.com" }).success).toBe(false)
+  })
   it("rechaza un link javascript:", () => {
     expect(esquemaProyecto.safeParse({ ...base, url: "javascript:alert(1)" }).success).toBe(false)
   })

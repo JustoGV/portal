@@ -95,6 +95,7 @@ export const grupos = {
   serviciosVacio: "Este cliente todavía no tiene servicios. Sumalos con «Editar».",
   serviciosCortados: (ve: number, total: number) => `Se ven los primeros ${ve} de ${total}. Están todos en Servicios.`,
   abrirServicio: "Abrir en otra pestaña",
+  sinLink: "Sin link",
   verEnServicios: "Ver en Servicios",
   // el formulario en cuatro pasos
   tituloNuevo: "Nuevo cliente",

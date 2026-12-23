@@ -132,7 +132,7 @@ export const esquemaGrupo = z.object({
     .transform((v) => [...new Set(v.map((s) => s.toLowerCase()))]),
 })
 
-export type ServicioDeGrupo = { id: string; nombre: string; url: string }
+export type ServicioDeGrupo = { id: string; nombre: string; url: string | null }
 
 export type FilaGrupo = Responsable & {
   id: string

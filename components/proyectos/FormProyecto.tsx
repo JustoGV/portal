@@ -32,7 +32,7 @@ const ULTIMO = t.pasos.length - 1
 
 /**
  * El alta y la edición de un servicio en tres pasos (docs/trabajo/MATEO.md §10.5; D-026): "Datos"
- * (nombre y link, con el aviso de repetido en vivo), "Grupo" (grupo y descripción, opcionales) y
+ * (nombre y link, este opcional desde D-053, con el aviso de repetido en vivo), "Grupo" (grupo y descripción, opcionales) y
  * "Revisar" (todo lo cargado, y recién ahí se guarda). Los tres paneles quedan montados: lo escrito en
  * un paso no se pierde al pasar a otro y viaja entero al guardar.
  */
@@ -56,7 +56,8 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
   // Al editar, los tres pasos ya están completos: se puede ir directo a cualquiera.
   const [alcanzado, setAlcanzado] = useState(proyecto ? t.pasos.length : 0)
   const foco = useRef<string | null>(null)
-  const primerPaso = useRef(true)
+  // El último paso al que se le dio el foco: al abrir no se toca, ahí manda el autoFocus.
+  const pasoVisto = useRef(0)
 
   /** Va al paso del primer campo con error y le deja el foco. */
   const irAlError = (err: Record<string, string>) => {
@@ -86,9 +87,12 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
   }, null)
 
   const excluir = proyecto?.id ?? null
+  // Un servicio guardado sin link: al editarlo el foco va derecho a ese campo.
+  const faltaLink = !!proyecto && !proyecto.url
   const nombreLimpio = limpiarTexto(nombre)
   const errorNombre = validarNombreProyecto(nombre)
   const u = normalizarUrl(url)
+  const sinLink = url.trim() === ""
   const dupNombre = useDuplicado("nombre", nombreLimpio, !errorNombre && nombreLimpio.toLowerCase() !== (proyecto?.nombre ?? "").toLowerCase(), excluir)
   const dupUrl = useDuplicado("url", u.ok ? u.url : "", u.ok && (!proyecto || u.url !== proyecto.url), excluir)
 
@@ -96,13 +100,22 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
     nombre !== inicial.nombre || url !== inicial.url || grupo !== inicial.grupo || descripcion !== inicial.descripcion
   useEffect(() => alCambiar(hayCambios), [hayCambios, alCambiar])
 
+  // Abierto desde la ficha, la ficha que se está cerrando (0,43 s) retiene el foco y el autoFocus se pierde:
+  // queda en la tarjeta. Cuando terminó, se lo da al campo, salvo que la persona ya esté en otro lado.
+  useEffect(() => {
+    const espera = window.setTimeout(() => {
+      const f = form.current
+      const a = document.activeElement
+      if (f && (a === document.body || a === f.closest('[role="dialog"]'))) f.querySelector<HTMLElement>(`[name="${faltaLink ? "url" : "nombre"}"]`)?.focus({ preventScroll: true })
+    }, 520)
+    return () => window.clearTimeout(espera)
+  }, [faltaLink])
+
   // Al cambiar de paso el foco va al primer campo del paso nuevo (o al campo con error); en "Revisar",
   // al botón de guardar, así el Enter guarda. Espera un cuadro: el panel deja de estar inerte al pintar.
   useEffect(() => {
-    if (primerPaso.current) {
-      primerPaso.current = false
-      return
-    }
+    if (pasoVisto.current === paso) return
+    pasoVisto.current = paso
     const enfocar = () => {
       const f = form.current
       if (!f) return
@@ -125,13 +138,13 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
     }
   }, [paso])
 
-  const errorUrl = !u.ok ? MENSAJE_URL[u.error] : null
+  const errorUrl = !u.ok && !sinLink ? MENSAJE_URL[u.error] : null
   const mensajeDup = (d: EstadoDuplicado, campo: "nombre" | "url") =>
     d.estado === "existe" && d.duplicado ? (d.duplicado.archivado ? t.existeArchivado(d.duplicado.nombre) : t.existe(d.duplicado.nombre)) + (campo === "url" ? " " + MENSAJES_PROYECTO.urlRepetida + "." : "") : null
 
   // El rojo puede esperar a que salgas del campo; el aviso de repetido no (06 §1.5, §3).
   const verErrorNombre = errores.nombre ?? mensajeDup(dupNombre, "nombre") ?? (tocado.nombre ? errorNombre : null) ?? undefined
-  const verErrorUrl = errores.url ?? mensajeDup(dupUrl, "url") ?? (tocado.url && url ? errorUrl : null) ?? (tocado.url && !url ? MENSAJE_URL.vacio : null) ?? undefined
+  const verErrorUrl = errores.url ?? mensajeDup(dupUrl, "url") ?? (tocado.url ? errorUrl : null) ?? undefined
 
   /** Los errores de los pasos de `desde` a `hasta` (los dos incluidos), con las mismas reglas que al guardar. */
   const revisar = (desde: number, hasta: number) => {
@@ -219,7 +232,7 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
               max={NOMBRE_PROYECTO_MAX}
               contador="cerca"
               obligatorio
-              autoFocus
+              autoFocus={!faltaLink}
               ok={!errorNombre && (dupNombre.estado === "libre" || (!!proyecto && nombreLimpio.toLowerCase() === proyecto.nombre.toLowerCase()))}
               error={verErrorNombre}
             />
@@ -227,7 +240,7 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
           </div>
           <div>
             <Campo
-              etiqueta={t.link}
+              etiqueta={t.linkCampo}
               name="url"
               tipo="url"
               valor={url}
@@ -239,7 +252,7 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
               icono="link"
               max={2048}
               inputMode="url"
-              obligatorio
+              autoFocus={faltaLink}
               ayuda={t.linkAyuda}
               progreso={u.ok ? 1 : 0}
               ok={u.ok && (dupUrl.estado === "libre" || (!!proyecto && u.url === proyecto.url))}
@@ -279,7 +292,7 @@ export function FormProyecto({ proyecto, grupos, alCambiar, alGuardar, alCancela
             </div>
             <div className="ui-resumen__fila">
               <dt>{t.link}</dt>
-              <dd>{u.ok ? u.url : url}</dd>
+              <dd data-vacio={sinLink ? "" : undefined}>{sinLink ? t.sinLink : u.ok ? u.url : url}</dd>
             </div>
             <div className="ui-resumen__fila">
               <dt>{t.grupo}</dt>

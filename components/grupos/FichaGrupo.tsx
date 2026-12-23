@@ -274,9 +274,9 @@ function Servicios({ g }: { g: FilaGrupo }) {
             <li key={s.id} className="gr-ficha__servicio cf-servicio">
               <span className="cf-servicio__textos">
                 <span className="gr-ficha__servicio-nombre">{s.nombre}</span>
-                <span className="cf-servicio__sitio">{sitioDe(s.url)}</span>
+                <span className="cf-servicio__sitio">{s.url ? sitioDe(s.url) : t.sinLink}</span>
               </span>
-              <BotonIcono icono="abrir" etiqueta={`${t.abrirServicio}: ${s.nombre}`} pista={t.abrirServicio} onPress={() => window.open(s.url, "_blank", "noopener,noreferrer")} />
+              {s.url && <BotonIcono icono="abrir" etiqueta={`${t.abrirServicio}: ${s.nombre}`} pista={t.abrirServicio} onPress={() => window.open(s.url!, "_blank", "noopener,noreferrer")} />}
             </li>
           ))}
         </ul>

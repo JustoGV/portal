@@ -1,4 +1,4 @@
-// Las reglas de un proyecto (D-003), escritas una vez: las usan el formulario y la acción.
+// Las reglas de un proyecto (D-003, D-053), escritas una vez: las usan el formulario y la acción.
 import { z } from "zod"
 import { esUuid } from "./parametros"
 import { DESCRIPCION_MAX, NOMBRE_GRUPO_MAX, NOMBRE_PROYECTO_MAX } from "./nombre"
@@ -40,7 +40,9 @@ export const esquemaProyecto = z.object({
     .string()
     .transform(limpiarTexto)
     .pipe(z.string().min(1, MENSAJES_PROYECTO.nombreFalta).max(NOMBRE_PROYECTO_MAX, MENSAJES_PROYECTO.nombreLargo)),
+  // Vacío es «sin link» (D-053); lo que se escribe tiene que ser un link válido.
   url: z.string().transform((v, ctx) => {
+    if (v.trim() === "") return null
     const r = normalizarUrl(v)
     if (!r.ok) {
       ctx.addIssue({ code: "custom", message: MENSAJE_URL[r.error] })
@@ -62,7 +64,7 @@ export type DatosProyecto = z.output<typeof esquemaProyecto>
 export type FilaProyecto = {
   id: string
   nombre: string
-  url: string
+  url: string | null
   descripcion: string | null
   grupoId: string | null
   grupoNombre: string | null

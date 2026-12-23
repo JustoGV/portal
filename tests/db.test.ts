@@ -40,7 +40,7 @@ describe.skipIf(!url)("invariantes en la base", () => {
     }
   }
 
-  const proyecto = (nombre: string, link: string) => codigo("insert into proyectos (nombre, url, creado_por) values ($1, $2, $3)", [nombre, link, usuarioId])
+  const proyecto = (nombre: string, link: string | null) => codigo("insert into proyectos (nombre, url, creado_por) values ($1, $2, $3)", [nombre, link, usuarioId])
 
   it("el responsable de un cliente (D-032): la base frena un mail en mayúsculas o mal escrito, un teléfono con letras y un texto vacío", async () => {
     const cliente = (col: string, valor: string) => codigo(`insert into grupos (nombre, ${col}) values ('Prueba responsable', $1)`, [valor])
@@ -71,6 +71,12 @@ describe.skipIf(!url)("invariantes en la base", () => {
     expect(await proyecto("Dos", "javascript:alert(1)")).toBe("23514")
     expect(await proyecto("Tres", "http://tres.example.com/")).toBe("23514")
     expect(await proyecto("Cuatro", "https://cuatro example.com/")).toBe("23514")
+  })
+
+  it("un servicio puede no tener link, y varios sin link conviven; un texto vacío no entra (D-053)", async () => {
+    await c.query("insert into proyectos (nombre, url, creado_por) values ('Sin link uno', null, $1)", [usuarioId])
+    expect(await proyecto("Sin link dos", null)).toBe("ok")
+    expect(await proyecto("Sin link tres", "")).toBe("23514")
   })
 
   it("el nombre no se repite sin importar mayúsculas, y el link no se repite", async () => {

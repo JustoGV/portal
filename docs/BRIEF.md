@@ -6,7 +6,7 @@ Los socios tienen varios proyectos, cada uno con su dirección web, y no hay un 
 
 ## 2. El objetivo
 
-Un portal interno con **la lista de los proyectos**: cada uno con su nombre y su link. Se entra, se encuentra el proyecto y un click lo abre.
+Un portal interno con **la lista de los proyectos**: cada uno con su nombre y, cuando lo tiene, su link (D-053). Se entra, se encuentra el proyecto y un click lo abre.
 
 **Sale bien si:**
 - los tres socios usan el portal como el único lugar donde buscan el link de un proyecto;
@@ -25,7 +25,7 @@ Es **solo interno**: no hay registro abierto ni usuarios de afuera. Un solo rol 
 
 **Entra:**
 - Ingreso con email y contraseña, sin segundo factor (D-013).
-- La lista de proyectos: nombre, link, descripción corta opcional, grupo opcional. Búsqueda, filtro por grupo, activos o archivados, paginación en el servidor.
+- La lista de proyectos: nombre, link opcional (D-053), descripción corta opcional, grupo opcional. Búsqueda, filtro por grupo, activos o archivados, paginación en el servidor.
 - Alta y edición en una tarjeta centrada. Aviso en vivo si el nombre o el link ya existen.
 - Archivar y restaurar (nunca borrar).
 - Abrir un proyecto: el click abre su link **en una pestaña nueva** (`D-004`).

@@ -10,6 +10,7 @@ La lista de servicios de la consultora: tabla paginada en el servidor con filtro
 - `servicios-orden` click en el encabezado ordena (`?orden=`, `?dir=`).
 - `servicios-paginas` cambiar de página (`?pagina=`) y la cantidad por página (`?por=`).
 - `servicios-ficha` click en el nombre abre la ficha.
+- `servicios-sin-link` se crea un servicio solo con el nombre y se le agrega el link después (D-053).
 
 ## How to get to it (user POV)
 
@@ -26,6 +27,7 @@ Preconditions:
 - **Filtros y páginas.** `recorrer.mjs --rutas "/servicios?estado=archivados,/servicios?pagina=2"`. La URL final conserva el parámetro (`informe.json` → `url`).
 - **Links internos.** En `/servicios`, todos los `a[href]` de `main` que llevan filtros, orden o páginas empiezan con `/servicios`.
 - **Ficha.** `recorrer.mjs --rutas /servicios --anchos 1440 --abrir "table.pr-tabla .pr-nombre"`. La captura abierta muestra la ficha.
+- **Sin link.** «Nuevo servicio», `[name="nombre"]` escrito y `[name="url"]` vacío, dos veces «Siguiente», «Guardar servicio». La fila dice «Sin link» y tiene el botón «Agregar link: <nombre>» en lugar de «Abrir en otra pestaña»; ese botón abre la edición con el foco en `[name="url"]`. En `Ctrl+K`, Enter sobre ese servicio lleva a `/servicios?q=…` sin abrir otra pestaña. Al final se borra la fila en la base local.
 - **Proof.** Capturas en `$EV` e `informe.json`.
 
 ## Gotchas
