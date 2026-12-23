@@ -1,11 +1,11 @@
 # Inicio
 
-La primera pantalla después de entrar: una banda con el título, la pila **Urgente** (lo que vence o está quieto) y el botón al tablero; abajo, cuadros con gráficos de servicios, tablero y gastos, cada uno con su pregunta y su conclusión.
+La primera pantalla después de entrar: una banda con el título, la pila **Urgente** (pagos que vencen, prioridad alta y tarjetas sin responsable) y el botón al tablero; abajo, cuadros con gráficos de servicios, tablero y gastos, cada uno con su pregunta y su conclusión.
 
 ## Sub-features
 
 - `inicio-carga` la pantalla abre con sesión y sin errores.
-- `urgente-pila` cerrada muestra la urgencia más grave, el dato («10 días quieta») y «Ver las N».
+- `urgente-pila` cerrada muestra la urgencia más grave, el dato («2 días para vencer») y «Ver las N».
 - `urgente-abre` un toque abre la bandeja agrupada Urgente / Para mirar; cada fila es un link.
 - `urgente-cierra` cierra con Esc, con la cruz o tocando afuera; el foco vuelve a la pila.
 - `urgente-vacia` sin urgencias, muestra el tilde y «Nada urgente».
@@ -21,7 +21,7 @@ La primera pantalla después de entrar: una banda con el título, la pila **Urge
 
 Preconditions:
 
-- Estado de partida del índice. Para ver la pila llena hace falta al menos una urgencia: una tarjeta en Dudas sin movimiento hace 3 días o más, una de prioridad alta, una sin responsable o un gasto que vence en 7 días.
+- Estado de partida del índice. Para ver la pila llena hace falta al menos una urgencia: una tarjeta de prioridad alta, una sin responsable que no sea una duda (una duda quieta no entra: D-055) o un gasto que vence en 7 días.
 
 - **Carga y pila.** `recorrer.mjs --rutas / --abrir ".in-pila__mazo" --abierto ".in-pila__panel" --cerrar-esc`. Por ancho: `ok`, abre `true`, Esc `true`, saltos 0, desborde 0, consola 0.
 - **Fila como link.** Con la bandeja abierta, click en el primer `.in-pila__fila`: la URL pasa a `/tablero` o `/gastos?ver=semana` según el tipo.

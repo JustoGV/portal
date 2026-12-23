@@ -26,8 +26,6 @@ const partes = (u: Urgencia): Parte => {
         accion: t.irGastos,
         icono: "reloj",
       }
-    case "duda":
-      return { clave: `d${u.id}`, n: String(u.dias), unidad: t.pilaQuieta(u.dias), tipo: t.pilaTipoDuda, titulo: u.titulo, href: "/tablero", accion: t.irTablero, icono: "alerta" }
     case "prioridad":
       return { clave: `r${u.id}`, n: "!", unidad: t.pilaAlta, tipo: t.pilaTipoPrioridad(t.listas[u.lista]), titulo: u.titulo, href: "/tablero", accion: t.irTablero, icono: "alerta" }
     case "sin-dueno":
@@ -39,8 +37,8 @@ const partes = (u: Urgencia): Parte => {
  * Urgente (D-045, segunda vuelta: la 2 · beUI Notification Stack con la 3 · themeocean Expandable Notification
  * Stack; Mateo eligió la versión C, en la banda, el 2026-11-22). Cerrada es una pila de vidrio en el medio de la
  * banda: la urgencia más grave arriba, dos asomando detrás y abajo el número. Se abre con un toque y las tarjetas
- * caen en una lista agrupada (Urgente / Para mirar), donde cada fila manda con su dato: los días que lleva quieta
- * una duda, los días que faltan para un pago. Se cierra con Esc, con la cruz o tocando afuera.
+ * caen en una lista agrupada (Urgente / Para mirar), donde cada fila manda con su dato: los días que faltan
+ * para un pago, cuántas tarjetas no tienen responsable. Se cierra con Esc, con la cruz o tocando afuera.
  */
 export function PilaUrgente({ urgencias }: { urgencias: Urgencia[] }) {
   const [abierta, setAbierta] = useState(false)

@@ -130,17 +130,17 @@ const leerDias = async (): Promise<DiaInicio[]> => {
 /** Un pago que vence en estos días es urgente; hoy o mañana, grave. */
 export const URGENTE_PAGO_DIAS = 7
 export const GRAVE_PAGO_DIAS = 1
-/** Una duda sin movimiento (ni mensajes) en estos días es urgente; pasado el segundo, grave. */
-export const URGENTE_DUDA_DIAS = 3
-export const GRAVE_DUDA_DIAS = 7
 
 export type Urgencia =
   | { tipo: "pago"; nivel: "grave" | "atencion"; id: string; nombre: string; monto: string; moneda: Moneda; faltan: number }
-  | { tipo: "duda"; nivel: "grave" | "atencion"; id: string; titulo: string; dias: number }
   | { tipo: "prioridad"; nivel: "atencion"; id: string; titulo: string; lista: ListaId }
   | { tipo: "sin-dueno"; nivel: "atencion"; cuantas: number }
 
-/** Todo lo urgente, de lo más grave a lo menos: pagos, dudas quietas, prioridad alta y tarjetas sin responsable. */
+/**
+ * Todo lo urgente, de lo más grave a lo menos: pagos, prioridad alta y tarjetas sin responsable. Una duda sin
+ * contestar no es urgente por los días que lleva (D-055): entra solo con prioridad alta. Como las dudas nunca
+ * llevan persona, tampoco cuentan como «sin responsable».
+ */
 const leerUrgencias = async (conGastos: boolean): Promise<Urgencia[]> => {
   const pagos = conGastos
     ? (
@@ -150,25 +150,17 @@ const leerUrgencias = async (conGastos: boolean): Promise<Urgencia[]> => {
           order by faltan, lower(nombre) collate "es-x-icu", id`)
       ).rows
     : []
-  const dudas = (
-    await db.execute<{ id: string; titulo: string; dias: number }>(sql`
-      select t.id, t.titulo,
-        (${hoy} - (greatest(t.creado_en, coalesce((select max(c.creado_en) from comentarios c where c.tarjeta_id = t.id), t.creado_en))
-          at time zone 'America/Argentina/Buenos_Aires')::date)::int as dias
-      from tarjetas t where t.lista = 'dudas' and t.resuelta_en is null and t.archivada_en is null`)
-  ).rows.filter((d) => d.dias > URGENTE_DUDA_DIAS)
   const prioridad = (
     await db.execute<{ id: string; titulo: string; lista: ListaId }>(sql`
       select id, titulo, lista from tarjetas where resuelta_en is null and archivada_en is null and prioridad order by creado_en, id limit 20`)
   ).rows
-  const [sd] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from tarjetas where resuelta_en is null and archivada_en is null and responsable_id is null`)).rows
+  const [sd] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from tarjetas where lista <> 'dudas' and archivada_en is null and responsable_id is null`)).rows
   const lista: Urgencia[] = [
     ...pagos.map((p): Urgencia => ({ tipo: "pago", nivel: p.faltan <= GRAVE_PAGO_DIAS ? "grave" : "atencion", ...p })),
-    ...dudas.map((d): Urgencia => ({ tipo: "duda", nivel: d.dias > GRAVE_DUDA_DIAS ? "grave" : "atencion", ...d })),
-    ...prioridad.filter((p) => !dudas.some((d) => d.id === p.id)).map((p): Urgencia => ({ tipo: "prioridad", nivel: "atencion", ...p })),
+    ...prioridad.map((p): Urgencia => ({ tipo: "prioridad", nivel: "atencion", ...p })),
     ...(sd && sd.n > 0 ? [{ tipo: "sin-dueno", nivel: "atencion", cuantas: sd.n } as Urgencia] : []),
   ]
-  // Lo grave primero; dentro de cada nivel, el orden de arriba (pagos, dudas, prioridad, sin responsable).
+  // Lo grave primero; dentro de cada nivel, el orden de arriba (pagos, prioridad, sin responsable).
   return [...lista.filter((u) => u.nivel === "grave"), ...lista.filter((u) => u.nivel !== "grave")]
 }
 
