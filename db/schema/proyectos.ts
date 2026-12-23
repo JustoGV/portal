@@ -9,7 +9,8 @@ export const proyectos = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     nombre: text("nombre").notNull(),
     nombreClave: text("nombre_clave").generatedAlwaysAs(sql`lower(nombre)`),
-    url: text("url").notNull(),
+    // Opcional (D-053): el único y el check dejan pasar varios NULL.
+    url: text("url"),
     descripcion: text("descripcion"),
     grupoId: uuid("grupo_id").references(() => grupos.id),
     archivadoEn: timestamp("archivado_en", { withTimezone: true }),

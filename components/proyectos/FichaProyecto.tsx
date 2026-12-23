@@ -77,7 +77,7 @@ export function FichaProyecto({ filas, id, archivados, origen, alCambiar, alCerr
   }, [id])
 
   const copiar = async () => {
-    if (!p) return
+    if (!p?.url) return
     try {
       await navigator.clipboard.writeText(p.url)
       mostrar({ tipo: "guardado", titulo: t.copiado, texto: sitioDe(p.url) })
@@ -88,7 +88,7 @@ export function FichaProyecto({ filas, id, archivados, origen, alCambiar, alCerr
 
   // El link partido: el sitio grande, legible, y el resto de la dirección aparte, en chico.
   const partes = (() => {
-    if (!p) return { host: "", resto: "" }
+    if (!p?.url) return { host: "", resto: "" }
     try {
       const u = new URL(p.url)
       const resto = `${u.pathname === "/" ? "" : u.pathname}${u.search}${u.hash}`
@@ -154,18 +154,26 @@ export function FichaProyecto({ filas, id, archivados, origen, alCambiar, alCerr
                 </span>
                 <div className="pr-recuadro__textos">
                   <span className="pr-recuadro__rotulo">{t.link}</span>
-                  <span className="pr-recuadro__sitio">{partes.host}</span>
+                  {p.url ? (
+                    <span className="pr-recuadro__sitio">{partes.host}</span>
+                  ) : (
+                    <span className="pr-recuadro__valor" data-vacio="">
+                      {t.sinLink}
+                    </span>
+                  )}
                   {partes.resto && (
-                    <span className="pr-recuadro__ruta" title={p.url}>
+                    <span className="pr-recuadro__ruta" title={p.url ?? undefined}>
                       {partes.resto}
                     </span>
                   )}
                 </div>
-                <div className="pr-recuadro__acciones">
-                  <Boton variante="secundaria" icono="copiar" onPress={copiar}>
-                    {t.copiar}
-                  </Boton>
-                </div>
+                {p.url && (
+                  <div className="pr-recuadro__acciones">
+                    <Boton variante="secundaria" icono="copiar" onPress={copiar}>
+                      {t.copiar}
+                    </Boton>
+                  </div>
+                )}
               </section>
               <section className="pr-recuadro" data-cascada="" aria-label={t.grupo}>
                 <span className="pr-recuadro__icono" aria-hidden="true">
@@ -198,9 +206,15 @@ export function FichaProyecto({ filas, id, archivados, origen, alCambiar, alCerr
               <Boton variante="secundaria" icono="editar" onPress={() => alEditar(p)}>
                 {t.editar}
               </Boton>
-              <Boton variante="primaria" icono="abrir" onPress={() => window.open(p.url, "_blank", "noopener,noreferrer")}>
-                {t.abrir}
-              </Boton>
+              {p.url ? (
+                <Boton key="abrir" variante="primaria" icono="abrir" onPress={() => window.open(p.url!, "_blank", "noopener,noreferrer")}>
+                  {t.abrir}
+                </Boton>
+              ) : (
+                <Boton key="agregar-link" variante="primaria" icono="link" onPress={() => alEditar(p)}>
+                  {t.agregarLink}
+                </Boton>
+              )}
             </span>
           </div>
         </>

@@ -1,0 +1,1 @@
+ALTER TABLE "proyectos" ALTER COLUMN "url" DROP NOT NULL;

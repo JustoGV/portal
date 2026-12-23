@@ -12,6 +12,9 @@ import { sitioDe } from "@/lib/url"
 type Pagina = { href: string; texto: string; icono: NombreDuo; ficha: string }
 type Opcion = { tipo: "proyecto"; p: ResultadoRapido } | ({ tipo: "pagina" } & Pagina)
 
+/** La flecha que sale es solo para lo que se abre en otra pestaña. */
+const iconoDe = (o: Opcion): NombreDuo => (o.tipo === "pagina" ? o.icono : o.p.url ? "abrir" : "carpeta")
+
 const PAGINAS: Pagina[] = [
   { href: "/", texto: t.inicio, icono: "inicio", ficha: t.fichaInicio },
   { href: "/servicios", texto: t.proyectos, icono: "carpeta", ficha: t.fichaProyectos },
@@ -25,7 +28,8 @@ const PAGINAS: Pagina[] = [
 /**
  * Ctrl+K (docs/reglas/05 §14; WU-06 pantalla 2, D-025; referencia #1 Holo · Command Palette de 21st.dev):
  * a la izquierda la lista en dos grupos, a la derecha la ficha de lo marcado, abajo el contador y las
- * teclas. Abre y cierra al instante, sin animación. Enter abre el servicio en otra pestaña.
+ * teclas. Abre y cierra al instante, sin animación. Enter abre el servicio en otra pestaña; si no
+ * tiene link (D-053), lo busca en Servicios.
  */
 export function BusquedaRapida() {
   const [abierta, setAbierta] = useState(false)
@@ -113,8 +117,9 @@ function Contenido({ alCerrar }: { alCerrar: () => void }) {
   const elegir = (o: Opcion | undefined) => {
     if (!o) return
     alCerrar()
-    if (o.tipo === "proyecto") window.open(o.p.url, "_blank", "noopener,noreferrer")
-    else router.push(o.href)
+    if (o.tipo === "pagina") router.push(o.href)
+    else if (o.p.url) window.open(o.p.url, "_blank", "noopener,noreferrer")
+    else router.push(`/servicios?q=${encodeURIComponent(o.p.nombre)}`)
   }
 
   const fila = (o: Opcion, i: number) => (
@@ -132,7 +137,7 @@ function Contenido({ alCerrar }: { alCerrar: () => void }) {
           ref={(api) => {
             iconos.current[i] = api
           }}
-          nombre={o.tipo === "proyecto" ? "abrir" : o.icono}
+          nombre={iconoDe(o)}
           tamano={18}
         />
       </span>
@@ -231,7 +236,7 @@ function Ficha({ opcion: o }: { opcion: Opcion }) {
   return (
     <aside className="bq__ficha" aria-label={t.fichaTitulo}>
       <div className="bq__ficha-cabeza" aria-hidden="true">
-        <IconoDuo nombre={servicio ? "abrir" : o.icono} tamano={40} />
+        <IconoDuo nombre={iconoDe(o)} tamano={40} />
       </div>
       <p className="bq__ficha-nombre">{servicio ? o.p.nombre : o.texto}</p>
       <p className="bq__ficha-texto">{pegar(servicio ? (o.p.descripcion ?? t.fichaSinDescripcion) : o.ficha)}</p>
@@ -243,7 +248,7 @@ function Ficha({ opcion: o }: { opcion: Opcion }) {
           </div>
           <div>
             <dt>{t.fichaSitio}</dt>
-            <dd>{sitioDe(o.p.url)}</dd>
+            <dd>{o.p.url ? sitioDe(o.p.url) : t.fichaSinLink}</dd>
           </div>
           <div>
             <dt>{t.fichaActualizado}</dt>
@@ -251,7 +256,7 @@ function Ficha({ opcion: o }: { opcion: Opcion }) {
           </div>
         </dl>
       )}
-      <p className="bq__ficha-nota">{servicio ? t.fichaOtraPestana : t.fichaEstaPestana}</p>
+      <p className="bq__ficha-nota">{!servicio ? t.fichaEstaPestana : o.p.url ? t.fichaOtraPestana : pegar(t.fichaVaAServicios)}</p>
     </aside>
   )
 }

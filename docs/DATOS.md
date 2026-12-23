@@ -60,7 +60,7 @@ Postgres (Neon) con Drizzle. Convenciones de `docs/reglas/11`: `snake_case`, cla
 | `id` | uuid | PK |
 | `nombre` | text | 1 a 80, recortado, espacios colapsados (`lib/nombre.ts`) |
 | `nombre_clave` | text | **generada**: `lower(nombre)`; **índice único**. "Panel Admin" y "panel admin" son el mismo |
-| `url` | text | Forma canónica que arma `lib/url.ts` (`new URL(...).href`, host en minúsculas). `check (url ~ '^https://')` y `check (length(url) <= 2048)`. **Índice único** |
+| `url` | text, null | Opcional desde D-053 (migración `0010`): sin link es `NULL`, nunca un texto vacío. Forma canónica que arma `lib/url.ts` (`new URL(...).href`, host en minúsculas). `check (url ~ '^https://')` y `check (length(url) <= 2048)`. **Índice único** |
 | `descripcion` | text, null | hasta 200 |
 | `grupo_id` | uuid, null | FK a `grupos` |
 | `archivado_en` | timestamptz, null | |

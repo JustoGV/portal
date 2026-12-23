@@ -40,6 +40,8 @@ export const navegacion = {
   fichaActualizado: "Actualizado",
   fichaSinDescripcion: "Sin descripción.",
   fichaOtraPestana: "Se abre en otra pestaña.",
+  fichaSinLink: "Sin link",
+  fichaVaAServicios: "Todavía no tiene link. Te lleva a Servicios.",
   fichaEstaPestana: "Se abre en esta pestaña.",
   fichaInicio: "Lo urgente de hoy, cuánto se usó el portal, cuánto se paga por mes, los clientes y lo pendiente en el tablero.",
   fichaProyectos: "Todos los servicios del portal: buscarlos, filtrarlos por cliente, sumar uno nuevo o archivarlo.",
