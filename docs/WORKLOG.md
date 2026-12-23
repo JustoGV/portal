@@ -6,14 +6,14 @@ Dos secciones. **§1 ESTADO** se sobrescribe completa cada vez que se cierra una
 
 | Campo | Valor |
 |---|---|
-| Tarea actual | **`T-06`: la parte 1 de 3, archivar y editar tarjetas (D-054), está publicada.** Parte 2: las 16 tarjetas ya están cargadas en producción; falta archivar las tres de prueba. Después, la parte 3 (el cerebro). El portal está en producción (https://portal-nine-olive.vercel.app). |
-| Estado real | `main` en `0b81ddf` (merge del PR #18, D-054), **publicado y comprobado** desde afuera, sin sesión. Migraciones hasta la `0011` aplicadas en producción. `Publicación: 2026-12-23 · 0b81ddf · vuelve a 9f6a81f`. Gates (2026-12-23): `typecheck` y `lint` limpios; `test` con la base local 221 pasan y 1 salteado (21 archivos); `pnpm build` OK. |
+| Tarea actual | **`T-06` terminada:** las tareas de la consultora viven en el tablero del portal (D-054, D-055) y el plan del cerebro quedó con el orden y las reglas. Sin tarea del portal en curso: la próxima sale de «Tareas», en el tablero. El portal está en producción (https://portal-nine-olive.vercel.app). |
+| Estado real | `main` en `3557a05` (merge del PR #19, D-055), **publicado y comprobado** desde afuera, sin sesión. Migraciones hasta la `0011` aplicadas en producción. `Publicación: 2026-12-23 · 3557a05 · vuelve a 0b81ddf`. Gates (2026-12-23): `typecheck` y `lint` limpios; `test` con la base local 221 pasan y 1 salteado (21 archivos); `pnpm build` OK. |
 | Radar de seguridad | Radar de seguridad: 2026-12-22 · Avisos nuevos en `next` (2026-12-15) y `better-auth` (2026-11-03): en el código no se cumple la condición de ninguno; se actualizan igual (D-049). La crítica de `vite` (GHSA-p4f5-76q4-ffq7) es solo de los tests y se fijó 8.3.8. Quedan 6 moderadas en herramientas (TD-006). Node 24 con soporte hasta 2028-04-30. Los avisos se buscan también en el repositorio de cada proveedor (G-025). Queda: Dependabot da 404, lo mira Justo. Próximo: 2026-12-29. <br>Auditoría de código: 2026-12-22 · 19 puntos, 36 de 36 entradas revisadas. El detalle está fuera del repo, en la máquina de Mateo: `C:\Dev\cess-consultora\docs\portal-auditoria-codigo-2026-12-22.md`. Próxima: 2027-03-22. |
 | Último chat | 2026-12-23 · Mateo, local: `/retomar` → «GO-AHEAD» a verificar la parte 1 de `T-06`. → «Commiteá y abrí PR». → «Migrá producción». → «Mergealo». |
-| Qué espera de Mateo | (1) Revisar el tiempo en `Administración → Usuarios → Cierre por inactividad` (el detalle, en el ESTADO del cerebro). (2) El OK a `T-05`. (3) Confirmar el ícono `panel` de la barra (OQ-011). (4) Activar su segundo factor. Siguen abiertos OQ-010 (puntos 2 a 4). |
+| Qué espera de Mateo | (1) Revisar el tiempo en `Administración → Usuarios → Cierre por inactividad` (el detalle, en el ESTADO del cerebro). (2) Confirmar el ícono `panel` de la barra (OQ-011). (3) Activar su segundo factor. Siguen abiertos OQ-010 (puntos 2 a 4). |
 | Qué espera de Justo | Saber que la CI ya no corre los tests (D-048): antes de cada PR suyo, `pnpm test` con la base local. Del mensaje M-1: segundo factor en Vercel, Neon y GitHub; cambiar la contraseña de `neondb_owner`. Dependabot (radar). Activar su segundo factor. Decir qué plan de Vercel tiene (gratis o Pro). |
 | Qué espera de terceros | Claudio: activar su segundo factor; las alertas se diseñan con él (no se construyen antes). |
-| Próxima acción | 1) Mergear el PR de `inicio/dudas-sin-urgencia` (D-055) con el OK de Mateo, antes del 2026-12-27: ese día las tres dudas nuevas entrarían en «Urgente». Después, con Mateo, qué contestarle a Claudio en «hols» (ya puede crear un servicio sin link) y archivar las tres tarjetas de prueba. Y `T-06` parte 3, en el cerebro. 2) De la auditoría de código queda H-1, que espera saber qué plan de Vercel tiene Justo: el detalle está en `C:\Dev\cess-consultora\docs\portal-auditoria-codigo-2026-12-22.md` y no se copia al repo ni a un PR. Mateo dijo «Ahora no» a redactarle el mensaje a Justo: no volver a ofrecerlo. Cada cambio que se ve, verificado con `verify-portal`. |
+| Próxima acción | 1) La que diga el tablero (habilidad `que-sigo` del cerebro). Las tarjetas de prueba del tablero no se tocan ni se contestan: son de una prueba de Mateo con Claudio (Mateo, 2026-12-23). 2) De la auditoría de código queda H-1, que espera saber qué plan de Vercel tiene Justo: el detalle está en `C:\Dev\cess-consultora\docs\portal-auditoria-codigo-2026-12-22.md` y no se copia al repo ni a un PR. Mateo dijo «Ahora no» a redactarle el mensaje a Justo: no volver a ofrecerlo. Cada cambio que se ve, verificado con `verify-portal`. |
 | Qué no se toca | Las reglas de `docs/reglas/` sin un `D-` que diga por qué. `docs/reglas/02-CRITERIO-DASHBOARD.md` Parte A. Las migraciones 0000 a 0011 ya corrieron en producción: no se editan. La rama `nombre-portal-consultora` de Justo (OQ-009). Ningún `.env.example`. **Las pantallas con OK: Ingreso, Barra lateral (con Tablero y Gastos), `Ctrl+K`, Inicio (cuadros y Urgente como pila en la banda, D-045), Servicios (con su ficha, D-037), Clientes, Usuarios (ficha de D-042), Mi cuenta (con el segundo factor, D-044), el tablero con su ficha, su alta (D-038) y su chat (D-041), y Gastos (D-043); la banda de cabecera (D-036).** Las alertas: no se construyen hasta trabajarlas con Claudio (el bloque Urgente de Inicio no avisa ni manda nada). Nunca: un panel lateral para ver o editar una fila (D-029), una pantalla hecha por piezas (D-028), el tema oscuro siguiendo al sistema (D-030), Framer Motion, referencias quietas de productos (D-045), el bloque Urgente a todo el ancho con fondo rosado (D-045), filas planas con chip y barra de scroll blanca (D-045). |
 
 ## 2. REGISTRO
@@ -744,4 +744,20 @@ Dos secciones. **§1 ESTADO** se sobrescribe completa cada vez que se cierra una
 - **Verificado:** la carga fue una sola transacción con el rol del portal, que se cancelaba si algún texto no coincidía con el aprobado; quedaron 16, en su orden, con su anotación de auditoría. Inicio en local a 360, 375, 412, 1440 y 1920, con urgencias y sin ninguna: dos dudas de más de 30 días ya no figuran y la de prioridad alta sí; saltos 0, desborde 0, consola limpia. **Sin verificar:** las tarjetas miradas en la pantalla de producción; un celular real.
 - **Abierto:** `pnpm dev` en el 3000 y el contenedor `portal-cess-pg-55442`.
 - **Gates:** `typecheck` y `lint` limpios, `test` 221 pasan y 1 salteado, `pnpm build` OK.
+- **Sigue:** la próxima acción del ESTADO.
+
+### 2026-12-23 · Merge del PR #19 · Mateo
+
+- **Pedido:** «Mergealo».
+- **Hecho:** PR #19 mergeado (`3557a05`) y publicado: las dudas quietas ya no entran en «Urgente».
+- **Archivos:** `docs/WORKLOG.md`.
+- **Verificado:** controles de GitHub y publicación de Vercel en verde; `/ingresar` en 200 y `/` manda al ingreso sin sesión. **Sin verificar:** Inicio y las tarjetas nuevas en producción con una cuenta adentro.
+- **Sigue:** la próxima acción del ESTADO.
+
+### 2026-12-23 · `T-06` terminada: el cerebro apunta al tablero · Mateo
+
+- **Pedido:** «GO-AHEAD» a la parte 3.
+- **Hecho:** en el cerebro, el plan de trabajo queda sin tareas y `que-sigo` lee solo el tablero. En el portal no cambia código.
+- **Archivos:** `docs/WORKLOG.md`. En el cerebro: el detalle está en su bitácora del 2026-12-23.
+- **Gates:** sin cambios de código.
 - **Sigue:** la próxima acción del ESTADO.
