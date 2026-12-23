@@ -127,6 +127,13 @@ describe.skipIf(!url)("invariantes en la base", () => {
     expect(await codigo("insert into comentarios (tarjeta_id, autor_id, texto) values ($1, $2, ' ')", [a, usuarioId])).toBe("23514")
   })
 
+  it("una tarjeta de cualquier lista se archiva y se restaura, siempre con quién y cuándo (D-054)", async () => {
+    const t = await tarjeta("tareas")
+    expect(await codigo("update tarjetas set archivada_en = now(), archivada_por = $2 where id = $1", [t, usuarioId])).toBe("ok")
+    expect(await codigo("update tarjetas set archivada_en = now() where id = $1", [t])).toBe("23514")
+    expect(await codigo("update tarjetas set archivada_en = null, archivada_por = null where id = $1", [t])).toBe("ok")
+  })
+
   it("el rol de la app no borra tarjetas, y los comentarios no se editan ni se borran", async () => {
     const t = await tarjeta()
     await comentario(t)

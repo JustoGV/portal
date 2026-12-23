@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { fechaCorta } from "@/components/tablero/listas"
-import { esquemaComentario, esquemaMover, esquemaNuevaTarjeta, reordenar, tonoDe, TONOS } from "@/lib/tablero"
+import { esquemaArchivar, esquemaComentario, esquemaEditar, esquemaMover, esquemaNuevaTarjeta, reordenar, tonoDe, TONOS } from "@/lib/tablero"
 
 const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
 const base = { lista: "tareas", titulo: "Cargar el IR-03", descripcion: "", proyectoId: null, grupoId: null, responsableId: ID, prioridad: false, respuestas: [] }
@@ -37,6 +37,22 @@ describe("mover y comentar", () => {
     expect(esquemaComentario.safeParse({ tarjetaId: ID, respuestaA: null, texto: "  " }).success).toBe(false)
     expect(esquemaComentario.safeParse({ tarjetaId: ID, respuestaA: null, texto: "x".repeat(2001) }).success).toBe(false)
     expect(esquemaComentario.parse({ tarjetaId: ID, respuestaA: null, texto: " hola " }).texto).toBe("hola")
+  })
+})
+
+describe("editar y archivar (D-054)", () => {
+  const e = { id: ID, titulo: " Cargar  el IR-03 ", descripcion: " ", responsableId: null, prioridad: true }
+  it("limpia el título, deja el texto vacío como nulo y acepta que no la tenga nadie", () => {
+    expect(esquemaEditar.parse(e)).toEqual({ id: ID, titulo: "Cargar el IR-03", descripcion: null, responsableId: null, prioridad: true })
+  })
+  it("rechaza un título vacío, un texto largo y un campo que no se edita", () => {
+    expect(esquemaEditar.safeParse({ ...e, titulo: " " }).success).toBe(false)
+    expect(esquemaEditar.safeParse({ ...e, descripcion: "x".repeat(2001) }).success).toBe(false)
+    expect(esquemaEditar.safeParse({ ...e, creadoPor: ID }).success).toBe(false)
+  })
+  it("archivar pide un id de verdad", () => {
+    expect(esquemaArchivar.safeParse({ id: ID }).success).toBe(true)
+    expect(esquemaArchivar.safeParse({ id: "1" }).success).toBe(false)
   })
 })
 

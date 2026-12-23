@@ -20,7 +20,7 @@ const leerTablero = async () => {
   const r = await db.execute<{ lista: ListaId; abiertas: number; prioridad: number; sin_dueno: number }>(sql`
     select lista, count(*)::int as abiertas, count(*) filter (where prioridad)::int as prioridad,
       count(*) filter (where responsable_id is null)::int as sin_dueno
-    from tarjetas where resuelta_en is null group by lista`)
+    from tarjetas where resuelta_en is null and archivada_en is null group by lista`)
   const abiertas = Object.fromEntries(LISTAS_ID.map((l) => [l, 0])) as Record<ListaId, number>
   let prioridad = 0
   let sinDueno = 0
@@ -37,7 +37,7 @@ const leerPersonas = async (): Promise<PersonaInicio[]> => {
   const r = await db.execute<{ id: string; nombre: string; lista: ListaId | null; n: number }>(sql`
     select u.id, u.nombre, t.lista, count(t.id)::int as n
     from usuarios u
-    left join tarjetas t on t.responsable_id = u.id and t.resuelta_en is null
+    left join tarjetas t on t.responsable_id = u.id and t.resuelta_en is null and t.archivada_en is null
     where u.activo
     group by u.id, u.nombre, t.lista
     order by lower(u.nombre) collate "es-x-icu", u.id`)
@@ -155,13 +155,13 @@ const leerUrgencias = async (conGastos: boolean): Promise<Urgencia[]> => {
       select t.id, t.titulo,
         (${hoy} - (greatest(t.creado_en, coalesce((select max(c.creado_en) from comentarios c where c.tarjeta_id = t.id), t.creado_en))
           at time zone 'America/Argentina/Buenos_Aires')::date)::int as dias
-      from tarjetas t where t.lista = 'dudas' and t.resuelta_en is null`)
+      from tarjetas t where t.lista = 'dudas' and t.resuelta_en is null and t.archivada_en is null`)
   ).rows.filter((d) => d.dias > URGENTE_DUDA_DIAS)
   const prioridad = (
     await db.execute<{ id: string; titulo: string; lista: ListaId }>(sql`
-      select id, titulo, lista from tarjetas where resuelta_en is null and prioridad order by creado_en, id limit 20`)
+      select id, titulo, lista from tarjetas where resuelta_en is null and archivada_en is null and prioridad order by creado_en, id limit 20`)
   ).rows
-  const [sd] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from tarjetas where resuelta_en is null and responsable_id is null`)).rows
+  const [sd] = (await db.execute<{ n: number }>(sql`select count(*)::int as n from tarjetas where resuelta_en is null and archivada_en is null and responsable_id is null`)).rows
   const lista: Urgencia[] = [
     ...pagos.map((p): Urgencia => ({ tipo: "pago", nivel: p.faltan <= GRAVE_PAGO_DIAS ? "grave" : "atencion", ...p })),
     ...dudas.map((d): Urgencia => ({ tipo: "duda", nivel: d.dias > GRAVE_DUDA_DIAS ? "grave" : "atencion", ...d })),

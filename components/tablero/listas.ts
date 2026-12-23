@@ -23,6 +23,9 @@ export type Tarjeta = {
   respuestas: { pregunta: string; respuesta: string }[]
 }
 
+/** Una tarjeta archivada, como se lista en «Archivadas» (D-054). */
+export type Archivada = { id: string; titulo: string; lista: ListaId; servicio: string; tono: Tono; archivada: string; quien: string }
+
 export const LISTAS: { id: ListaId; titulo: string; tono: Tono; pista: string; corta: string }[] = [
   { id: "dudas", titulo: "Dudas para Claudio", tono: "info", pista: "Lo que solo Claudio puede contestar", corta: "Sin contestar" },
   { id: "servicios", titulo: "Servicios", tono: "marca", pista: "Lo que se está armando para un cliente", corta: "En armado" },

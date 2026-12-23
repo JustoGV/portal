@@ -5,15 +5,18 @@ import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-compone
 import { ArrowLeftRight, CircleHelp, Layers, ListTodo, Wrench } from "lucide-react"
 import { Banda } from "@/components/ui/Banda"
 import { Boton } from "@/components/ui/Boton"
+import { useConfirmar } from "@/components/ui/Confirmar"
 import { useResultado } from "@/components/ui/Resultado"
-import { comentar as comentarEn, crearTarjeta, leerConversacion, moverTarjeta, resolverDuda } from "@/acciones/tablero"
+import { archivarTarjeta, comentar as comentarEn, crearTarjeta, editarTarjeta, leerArchivadas, leerConversacion, moverTarjeta, resolverDuda, restaurarTarjeta } from "@/acciones/tablero"
 import { comun } from "@/i18n/es/comun"
-import type { NuevaTarjeta } from "@/lib/tablero"
+import type { EdicionTarjeta, NuevaTarjeta } from "@/lib/tablero"
 import { AltaTarjeta } from "./AltaTarjeta"
+import { Archivadas } from "./Archivadas"
+import { EditarTarjeta } from "./EditarTarjeta"
 import { FichaTarjeta } from "./FichaTarjeta"
 import { gsap, quieto } from "@/lib/gsap"
 import { pegar } from "@/lib/texto"
-import { LISTAS, type Comentario, type ListaId, type Persona, type Tarjeta } from "./listas"
+import { LISTAS, type Archivada, type Comentario, type ListaId, type Persona, type Tarjeta } from "./listas"
 import { TarjetaTablero } from "./TarjetaTablero"
 
 const ICONO = { dudas: CircleHelp, servicios: Layers, tareas: ListTodo, correcciones: Wrench } as const
@@ -95,6 +98,7 @@ export function Tablero({ inicial, personas, sistemas, clientes, yo }: Props) {
   const [conv, setConv] = useState<Record<string, Comentario[] | undefined>>({})
   const [errorConv, setErrorConv] = useState<string | null>(null)
   const mostrar = useResultado()
+  const confirmar = useConfirmar()
   const router = useRouter()
   /** Lo que contesta una acción que no salió: la sesión vencida va al ingreso, el resto a la tarjeta de error. */
   const fallo = useCallback(
@@ -107,7 +111,15 @@ export function Tablero({ inicial, personas, sistemas, clientes, yo }: Props) {
   const [abierta, setAbierta] = useState(false)
   const [fichaId, setFichaId] = useState<string | null>(null)
   const [alta, setAlta] = useState(false)
+  const [editando, setEditando] = useState(false)
+  const [archivando, setArchivando] = useState(false)
+  // Las archivadas se traen cada vez que se abre la lista (undefined: todavía no llegaron).
+  const [verArchivo, setVerArchivo] = useState(false)
+  const [archivo, setArchivo] = useState<{ archivadas: Archivada[]; hayMas: boolean } | undefined>(undefined)
+  const [errorArchivo, setErrorArchivo] = useState<string | null>(null)
+  const [restaurando, setRestaurando] = useState<string | null>(null)
   const botonAlta = useRef<Element | null>(null)
+  const botonArchivo = useRef<Element | null>(null)
   const raiz = useRef<HTMLDivElement>(null)
   const listas = useRef<HTMLDivElement>(null)
   const avance = useRef<HTMLSpanElement>(null)
@@ -125,16 +137,29 @@ export function Tablero({ inicial, personas, sistemas, clientes, yo }: Props) {
    * Mueve una tarjeta y anota dónde estaba cada una, para animar el cambio después del render (FLIP). Se mide
    * a mano: `Flip.getState` de GSAP llevaba la página al principio en el teléfono (G-014).
    */
-  const mover = useCallback((id: string, a: ListaId, indice: number) => {
+  const medir = useCallback(() => {
     if (raiz.current && !quieto())
       antes.current = new Map(Array.from(raiz.current.querySelectorAll<HTMLElement>(".tb-listas .tb-tarjeta")).map((e) => [e.dataset.flipId!, e.getBoundingClientRect()]))
+  }, [])
+  const mover = useCallback((id: string, a: ListaId, indice: number) => {
+    medir()
     setOrden((o) => {
       const n = { ...o } as Record<ListaId, string[]>
       for (const l of Object.keys(n) as ListaId[]) n[l] = n[l].filter((x) => x !== id)
       n[a] = [...n[a].slice(0, indice), id, ...n[a].slice(indice)]
       return n
     })
-  }, [])
+  }, [medir])
+  /** Saca una tarjeta del tablero: se desvanece y las de abajo suben a su lugar. */
+  const quitar = useCallback((id: string) => {
+    const sacar = () => {
+      medir()
+      setOrden((o) => Object.fromEntries((Object.keys(o) as ListaId[]).map((l) => [l, o[l].filter((x) => x !== id)])) as Record<ListaId, string[]>)
+    }
+    const el = raiz.current?.querySelector(`[data-flip-id="${id}"]`)
+    if (!el || quieto()) return sacar()
+    gsap.to(el, { opacity: 0, scale: 0.96, duration: 0.22, ease: "power2.in", onComplete: sacar })
+  }, [medir])
 
   useLayoutEffect(() => {
     const r = raiz.current
@@ -409,6 +434,53 @@ export function Tablero({ inicial, personas, sistemas, clientes, yo }: Props) {
     return true
   }
 
+  /** Guarda lo que se corrigió; si salió, la tarjeta cambia en el lugar. Devuelve si se guardó. */
+  const editar = async (e: EdicionTarjeta) => {
+    const r = await seguro(() => editarTarjeta(e), comun.errorGuardar)
+    if (!r.ok) {
+      fallo(r)
+      return false
+    }
+    setTarjetas((t) => ({ ...t, [r.datos.id]: r.datos }))
+    mostrar({ tipo: "guardado", titulo: "Tarjeta guardada", texto: r.datos.titulo })
+    return true
+  }
+  /** Pregunta, archiva y recién entonces cierra la ficha y saca la tarjeta. */
+  const archivar = async (id: string) => {
+    const t = tarjetas[id]
+    if (!t || archivando) return
+    if (!(await confirmar({ titulo: `¿Archivar «${t.titulo}»?`, texto: pegar("Sale del tablero con su conversación. La podés restaurar cuando quieras desde «Archivadas»."), accion: "Archivar", peligro: true }))) return
+    setArchivando(true)
+    const r = await seguro(() => archivarTarjeta(id), comun.errorGuardar)
+    setArchivando(false)
+    if (!r.ok) return fallo(r)
+    setAbierta(false)
+    // La ficha vuelve a su tarjeta (0,43 s) y recién ahí la tarjeta se va.
+    window.setTimeout(() => quitar(id), quieto() ? 160 : 460)
+    mostrar({ tipo: "guardado", titulo: "Tarjeta archivada", texto: t.titulo })
+  }
+  const traerArchivo = async () => {
+    setErrorArchivo(null)
+    setArchivo(undefined)
+    const r = await seguro(() => leerArchivadas(), comun.errorCarga)
+    if (r.ok) setArchivo(r.datos)
+    else if (r.sesion === "vencida") router.replace("/ingresar?motivo=expirado")
+    else setErrorArchivo(r.mensaje)
+  }
+  const restaurar = async (id: string) => {
+    if (restaurando) return
+    setRestaurando(id)
+    const r = await seguro(() => restaurarTarjeta(id), comun.errorGuardar)
+    setRestaurando(null)
+    if (!r.ok) return fallo(r)
+    const { tarjeta, lista } = r.datos
+    setTarjetas((t) => ({ ...t, [id]: tarjeta }))
+    setConv((c) => ({ ...c, [id]: undefined }))
+    mover(id, lista, 0)
+    setArchivo((a) => a && { ...a, archivadas: a.archivadas.filter((x) => x.id !== id) })
+    mostrar({ tipo: "guardado", titulo: "Tarjeta restaurada", texto: tarjeta.titulo })
+  }
+
   const menuMover = (id: string, t: Tarjeta) => <MenuMover titulo={t.titulo} actual={listaDe(id, orden)} alMover={(l) => moverA(id, l)} />
 
   const total = Object.values(orden).flat().length
@@ -518,6 +590,19 @@ export function Tablero({ inicial, personas, sistemas, clientes, yo }: Props) {
           <span className="tb-pie__dato">
             <strong>{altas}</strong> con prioridad alta
           </span>
+          <span className="tb-pie__archivo">
+            <Boton
+              variante="secundaria"
+              icono="archivar"
+              onPress={(e) => {
+                botonArchivo.current = e.target as Element
+                setVerArchivo(true)
+                void traerArchivo()
+              }}
+            >
+              Archivadas
+            </Boton>
+          </span>
         </footer>
       </div>
 
@@ -536,6 +621,23 @@ export function Tablero({ inicial, personas, sistemas, clientes, yo }: Props) {
         resuelta={!!fichaT?.resuelta}
         alResolver={fichaLista?.id === "dudas" && fichaId ? () => void resolver(fichaId) : undefined}
         mover={fichaId && fichaT ? menuMover(fichaId, fichaT) : null}
+        alEditar={() => {
+          setAbierta(false)
+          setEditando(true)
+        }}
+        alArchivar={() => fichaId && void archivar(fichaId)}
+        archivando={archivando}
+      />
+      <EditarTarjeta tarjeta={fichaT} lista={fichaLista?.id ?? null} abierta={editando} alCerrar={() => setEditando(false)} origen={origenFicha} personas={personas} alGuardar={editar} />
+      <Archivadas
+        abierta={verArchivo}
+        alCerrar={() => setVerArchivo(false)}
+        origen={() => (botonArchivo.current?.isConnected ? botonArchivo.current.getBoundingClientRect() : null)}
+        datos={archivo}
+        error={errorArchivo}
+        alReintentar={() => void traerArchivo()}
+        restaurando={restaurando}
+        alRestaurar={(id) => void restaurar(id)}
       />
       <AltaTarjeta abierta={alta} alCerrar={() => setAlta(false)} origen={() => (botonAlta.current?.isConnected ? botonAlta.current.getBoundingClientRect() : null)} sistemas={sistemas} clientes={clientes} personas={personas} yo={yo} alCrear={crear} />
     </>

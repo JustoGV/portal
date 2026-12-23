@@ -1,5 +1,6 @@
 "use client"
 import { useId, type ReactNode } from "react"
+import { Boton } from "@/components/ui/Boton"
 import { BotonIcono } from "@/components/ui/BotonIcono"
 import { TarjetaModal } from "@/components/ui/TarjetaModal"
 import { comun } from "@/i18n/es/comun"
@@ -25,6 +26,9 @@ type Props = {
   resuelta?: boolean
   alResolver?: () => void
   mover: ReactNode
+  alEditar: () => void
+  alArchivar: () => void
+  archivando: boolean
 }
 
 /** El título de la columna izquierda, según la lista. */
@@ -40,9 +44,9 @@ const QUE: Record<ListaId, string> = {
  * vuelve ahí (TarjetaModal, como la ficha de Servicios: referencia F1, Aceternity · Expandable Card). Arriba la
  * banda azul de las fichas (D-037) con todo lo que identifica a la tarjeta; abajo, dos columnas (la elegida por
  * Mateo, «Al costado»): a la izquierda qué hay que resolver, a la derecha la conversación (F4). En el teléfono,
- * una columna.
+ * una columna. Al pie, «Archivar» y «Editar», como en la ficha de Servicios (D-054).
  */
-export function FichaTarjeta({ tarjeta: t, lista, abierta, alCerrar, origen, comentarios, errorConversacion, alReintentar, personas, yo, alComentar, resuelta, alResolver, mover }: Props) {
+export function FichaTarjeta({ tarjeta: t, lista, abierta, alCerrar, origen, comentarios, errorConversacion, alReintentar, personas, yo, alComentar, resuelta, alResolver, mover, alEditar, alArchivar, archivando }: Props) {
   const idTitulo = useId()
   const texto = t?.descripcion ?? undefined
   // La respuesta «en una línea» ya es el texto de arriba: no se repite en la lista.
@@ -97,7 +101,7 @@ export function FichaTarjeta({ tarjeta: t, lista, abierta, alCerrar, origen, com
           <div className="tb-ficha__cuerpo">
             <div className="tb-ficha__datos" data-cascada="">
               <h3 className="tb-ficha__subtitulo">{QUE[lista.id]}</h3>
-              {texto ? <p className="tb-ficha__texto">{pegar(texto)}</p> : <p className="tb-ficha__texto tb-ficha__texto--vacio">Todavía no tiene texto. Lo que haga falta saber, escribilo en la conversación.</p>}
+              {texto ? <p className="tb-ficha__texto">{pegar(texto)}</p> : <p className="tb-ficha__texto tb-ficha__texto--vacio">{pegar("Todavía no tiene texto. Lo que haga falta saber, escribilo en la conversación.")}</p>}
               {otras.length > 0 && (
                 <>
                   <h3 className="tb-ficha__subtitulo">Lo que se respondió al crearla</h3>
@@ -115,6 +119,14 @@ export function FichaTarjeta({ tarjeta: t, lista, abierta, alCerrar, origen, com
             <div className="tb-ficha__lado" data-cascada="">
               <Conversacion comentarios={comentarios} error={errorConversacion} alReintentar={alReintentar} personas={personas} yo={yo} alComentar={alComentar} resuelta={resuelta} alResolver={alResolver} />
             </div>
+          </div>
+          <div className="tb-ficha__acciones">
+            <Boton variante="peligro" icono="archivar" onPress={alArchivar} cargando={archivando} textoCargando="Archivando…">
+              Archivar
+            </Boton>
+            <Boton variante="secundaria" icono="editar" onPress={alEditar} isDisabled={archivando}>
+              Editar
+            </Boton>
           </div>
         </div>
       )}

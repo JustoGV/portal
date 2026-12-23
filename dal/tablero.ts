@@ -2,9 +2,9 @@ import "server-only"
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm"
 import { db } from "@/db"
 import { comentarios, grupos, proyectos, tarjetas, usuarios } from "@/db/schema"
-import type { Comentario, Persona, Tarjeta } from "@/components/tablero/listas"
+import type { Archivada, Comentario, Persona, Tarjeta } from "@/components/tablero/listas"
 import { iniciales } from "@/lib/nombre"
-import { LISTAS_ID, TARJETAS_POR_LISTA, tonoDe, type ListaId } from "@/lib/tablero"
+import { ARCHIVADAS_MAX, LISTAS_ID, TARJETAS_POR_LISTA, tonoDe, type ListaId } from "@/lib/tablero"
 
 // Las lecturas del tablero (D-040). Quien llama ya pasó por el guard.
 
@@ -79,6 +79,7 @@ export const leerTablero = async () => {
       left join proyectos p on p.id = t.proyecto_id
       left join grupos g on g.id = t.grupo_id
       left join usuarios u on u.id = t.responsable_id
+      where t.archivada_en is null
     ) x
     where x.n <= ${TARJETAS_POR_LISTA + 1}
     order by x.lista, x.n`)
@@ -107,6 +108,24 @@ export const leerTarjeta = async (id: string) => {
     where t.id = ${id}`)
   const f = r.rows[0]
   return f ? vista(f) : null
+}
+
+/** Las últimas archivadas, con quién y cuándo. Trae una más para saber si quedaron afuera. */
+export const leerArchivadas = async (): Promise<{ archivadas: Archivada[]; hayMas: boolean }> => {
+  const r = await db.execute<Fila & { archivada_en: Date; archivo: string }>(sql`
+    ${seleccion}, 1 as n, t.archivada_en, a.nombre as archivo
+    from tarjetas t
+    left join proyectos p on p.id = t.proyecto_id
+    left join grupos g on g.id = t.grupo_id
+    left join usuarios u on u.id = t.responsable_id
+    join usuarios a on a.id = t.archivada_por
+    where t.archivada_en is not null
+    order by t.archivada_en desc, t.id
+    limit ${ARCHIVADAS_MAX + 1}`)
+  return {
+    archivadas: r.rows.slice(0, ARCHIVADAS_MAX).map((f) => ({ id: f.id, titulo: f.titulo, lista: f.lista, servicio: vista(f).servicio, tono: vista(f).tono, archivada: new Date(f.archivada_en).toISOString(), quien: f.archivo })),
+    hayMas: r.rows.length > ARCHIVADAS_MAX,
+  }
 }
 
 /** La conversación de una tarjeta: los mensajes en orden, cada uno con el que cita. Los últimos 500. */

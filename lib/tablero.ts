@@ -25,6 +25,8 @@ export const RESPUESTAS_MAX = 12
 export const RESPUESTA_MAX = 300
 /** Cuántas tarjetas trae cada lista (docs/reglas/07: ninguna tabla entera). */
 export const TARJETAS_POR_LISTA = 200
+/** Cuántas archivadas se ven: las últimas. */
+export const ARCHIVADAS_MAX = 100
 
 export const MENSAJES_TABLERO = {
   titulo: "Escribí el título de la tarjeta",
@@ -35,6 +37,8 @@ export const MENSAJES_TABLERO = {
   noExiste: "Esa tarjeta ya no está en el tablero. Recargá la página.",
   servicioNoEsta: "Ese servicio o cliente ya no está en el portal. Elegí otro.",
   personaNoEsta: "Esa persona ya no tiene cuenta activa. Elegí otra.",
+  yaRestaurada: "Esa tarjeta ya no está archivada. Recargá la página.",
+  dudaSinPersona: "Las dudas no llevan persona: son para Claudio.",
   respuestaMal: "Ese comentario no se puede responder. Recargá la página.",
 } as const
 
@@ -46,14 +50,16 @@ const textoLibre = (max: number, largo: string) =>
     .transform((s) => s.trim())
     .refine((s) => s.length <= max, largo)
 
+const tituloTarjeta = z
+  .string()
+  .transform(limpiarTexto)
+  .refine((s) => s.length >= 1, MENSAJES_TABLERO.titulo)
+  .refine((s) => s.length <= TITULO_MAX, MENSAJES_TABLERO.tituloLargo)
+
 export const esquemaNuevaTarjeta = z
   .object({
     lista: z.enum(LISTAS_ID),
-    titulo: z
-      .string()
-      .transform(limpiarTexto)
-      .refine((s) => s.length >= 1, MENSAJES_TABLERO.titulo)
-      .refine((s) => s.length <= TITULO_MAX, MENSAJES_TABLERO.tituloLargo),
+    titulo: tituloTarjeta,
     descripcion: textoLibre(TEXTO_MAX, MENSAJES_TABLERO.textoLargo).transform((s) => s || null),
     proyectoId: idONulo,
     grupoId: idONulo,
@@ -84,6 +90,14 @@ export const esquemaComentario = z
   .strict()
 
 export const esquemaResolver = z.object({ id, resuelta: z.boolean() }).strict()
+
+/** Lo que se corrige de una tarjeta desde su ficha (D-054). El sistema y lo que se respondió al crearla no cambian. */
+export const esquemaEditar = z
+  .object({ id, titulo: tituloTarjeta, descripcion: textoLibre(TEXTO_MAX, MENSAJES_TABLERO.textoLargo).transform((s) => s || null), responsableId: idONulo, prioridad: z.boolean() })
+  .strict()
+export type EdicionTarjeta = z.input<typeof esquemaEditar>
+
+export const esquemaArchivar = z.object({ id }).strict()
 
 /** Dónde queda cada id después de sacar `id` de su lista y ponerlo en `indice` de `destino`. */
 export const reordenar = (origen: string[], destino: string[], movida: string, indice: number, mismaLista: boolean) => {

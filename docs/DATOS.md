@@ -87,6 +87,7 @@ Postgres (Neon) con Drizzle. Convenciones de `docs/reglas/11`: `snake_case`, cla
 | `prioridad` | boolean | default `false` |
 | `respuestas` | jsonb | Lo que se respondió al crearla, copiado: lista de `{ pregunta, respuesta }`, hasta 12 (`check`) |
 | `resuelta_en`, `resuelta_por` | timestamptz, uuid, null | Los dos o ninguno (`check`); solo en la lista `dudas` (`check`) |
+| `archivada_en`, `archivada_por` | timestamptz, uuid, null | Los dos o ninguno (`check`). Archivada, sale del tablero y de Inicio y se puede restaurar (D-054, migración `0011`). Índice parcial `(archivada_en)` |
 | `creado_por` | uuid | FK a `usuarios` |
 | `creado_en`, `actualizado_en` | timestamptz | `actualizado_en` lo mantiene un trigger |
 
